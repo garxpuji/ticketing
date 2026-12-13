@@ -11,9 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 class MapController extends Controller
 {
-    /**
-     * Display interactive customer GPS map & unmarked customers list
-     */
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -21,7 +18,6 @@ class MapController extends Controller
         $billingNodeId = $request->query('billing_node_id');
         $search = $request->query('search');
 
-        // 1. Base query for customers with valid GPS coordinates using reusable scope
         $mapQuery = Customer::hasGpsCoordinates();
 
         if ($status && $status !== 'all') {
@@ -36,7 +32,6 @@ class MapController extends Controller
             $mapQuery->search($search);
         }
 
-        // Fetch marked customers for map plotting
         $markedCustomers = $mapQuery->select([
             'id',
             'no_services',
@@ -51,14 +46,12 @@ class MapController extends Controller
             'billing_node_id',
         ])->get();
 
-        // 2. Compute counts with efficient grouped aggregation (scoped to billing_node_id if set)
         $totalCustomers = Customer::when($billingNodeId, fn($q) => $q->where('billing_node_id', $billingNodeId))->count();
         $markedCount = Customer::hasGpsCoordinates()
             ->when($billingNodeId, fn($q) => $q->where('billing_node_id', $billingNodeId))
             ->count();
         $unmarkedCount = max(0, $totalCustomers - $markedCount);
 
-        // Counts by status aggregated in a single query
         $statusCountsGroup = Customer::when($billingNodeId, fn($q) => $q->where('billing_node_id', $billingNodeId))
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
@@ -73,7 +66,6 @@ class MapController extends Controller
             'free'     => $statusCountsGroup['free'] ?? 0,
         ];
 
-        // 3. Query for Unmarked Customers Table (Hanya untuk Admin & Operator; Teknisi tidak perlu tandai map)
         $unmarkedCustomers = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 15);
         $unmarkedStatusCounts = [
             'all'      => 0,
@@ -121,7 +113,7 @@ class MapController extends Controller
                 ->withQueryString();
         }
 
-        // 4. Safely query billing instances without exposing sensitive credentials (api_key, db_password, etc.)
+        // Omit api_key and db_password because billingMap is serialized into page JSON.
         $billingInstances = BillingInstance::where('is_active', true)
             ->select(['id', 'name', 'tenant_code'])
             ->get();
@@ -141,13 +133,6 @@ class MapController extends Controller
         ));
     }
 
-    /**
-     * Update customer GPS coordinates
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  string|int  $id
-     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
-     */
     public function updateCoordinates(Request $request, string|int $id)
     {
         $user = Auth::user();

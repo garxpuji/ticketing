@@ -22,7 +22,7 @@ class SyncBillingCustomersCommand extends Command
         $tenantCode = $this->argument('tenant_code');
 
         if (!$tenantCode && !$this->option('all')) {
-            $tenantCode = 'BILL-001'; // Default: BILL-001
+            $tenantCode = 'BILL-001';
         }
 
         $query = BillingInstance::where('is_active', true);
@@ -48,22 +48,14 @@ class SyncBillingCustomersCommand extends Command
 
             $syncedCount = $this->syncViaRestApi($tenant);
 
-            // If REST API didn't return data and direct DB is configured, fallback
             if ($syncedCount === 0 && !empty($tenant->db_database)) {
                 $this->warn("  ⚠ REST API tidak merespon, mencoba fallback direct database...");
                 $syncedCount = $this->syncFromDirectDatabase($tenant);
             }
 
-            // Always enrich port numbers and ODP associations if direct DB is accessible
             $this->enrichPortsFromDirectDatabase($tenant);
-
-            // Sync master ODPs directly from DB or REST API via OdpSyncService
             app(\App\Services\OdpSyncService::class)->syncTenant($tenant);
-
-            // Auto-discover any missing ODPs referenced by customers
             $this->autoDiscoverMissingOdps($tenant);
-
-            // Automatically recalculate ODP capacity and full/active status
             $this->recalculateOdpCapacity($tenant);
 
             $totalSynced += $syncedCount;
@@ -77,9 +69,6 @@ class SyncBillingCustomersCommand extends Command
         return 0;
     }
 
-    /**
-     * Sync customers via RESTful API (HTTP GET/POST)
-     */
     private function syncViaRestApi(BillingInstance $tenant): int
     {
         if (empty($tenant->domain_url)) {
@@ -90,7 +79,6 @@ class SyncBillingCustomersCommand extends Command
         $domainUrl = rtrim($tenant->domain_url, '/');
         $this->info("  → Menghubungi REST API server billing [{$domainUrl}]...");
 
-        // 1. Endpoint Utama: CI3 Controller Central.php (/central/customers)
         try {
             $response = \Illuminate\Support\Facades\Http::withoutVerifying()
                 ->timeout(15)
@@ -113,7 +101,6 @@ class SyncBillingCustomersCommand extends Command
             $this->line("  ℹ Info: /central/customers tidak merespon: " . $e->getMessage());
         }
 
-        // 2. Endpoint CI3 /api/customers (Format REST Server)
         try {
             $response = \Illuminate\Support\Facades\Http::withoutVerifying()
                 ->timeout(15)
@@ -136,7 +123,6 @@ class SyncBillingCustomersCommand extends Command
             $this->line("  ℹ Info: /api/customers tidak dapat dihubungi: " . $e->getMessage());
         }
 
-        // 3. Endpoint CI3 /sync_central/customers (CI3 push batch ke Central Hub)
         try {
             $response = \Illuminate\Support\Facades\Http::withoutVerifying()
                 ->timeout(15)
@@ -161,15 +147,11 @@ class SyncBillingCustomersCommand extends Command
         return 0;
     }
 
-    /**
-     * Ingest customer array received via REST API
-     */
     private function ingestCustomerArray(BillingInstance $tenant, array $items): int
     {
         $now = Carbon::now();
         $upsertData = [];
 
-        // Preload ALL Master ODPs across Central to normalize codes globally
         $allOdps = Odp::all()->keyBy('code_odp');
         $cleanOdpMap = [];
         foreach ($allOdps as $code => $odpObj) {
@@ -191,12 +173,10 @@ class SyncBillingCustomersCommand extends Command
 
             $status = $isIsolated ? 'isolated' : $this->mapStatus($cust['status'] ?? $cust['c_status'] ?? 'active');
 
-            // Standardize and normalize ODP code
             $rawOdp = trim((string)($cust['odp_name'] ?? $cust['odp_code'] ?? ''));
             $finalOdpName = null;
             if (!empty($rawOdp)) {
                 $clean = strtoupper(trim((string)preg_replace('/^ODP-/i', '', $rawOdp)));
-                // Also clean any cluster suffix like -C1, -C2
                 $clean = strtoupper(trim((string)preg_replace('/-C[0-9]+$/i', '', $clean)));
                 $normalizedCode = 'ODP-' . $clean;
 
@@ -260,9 +240,6 @@ class SyncBillingCustomersCommand extends Command
         return count($upsertData);
     }
 
-    /**
-     * Sync customers directly from CI3 MySQL database (Fallback method)
-     */
     private function syncFromDirectDatabase(BillingInstance $tenant): int
     {
         $dbName = $tenant->db_database ?: env('BILLING_CI3_DB_DATABASE', 'bill3-gyh');
@@ -374,9 +351,6 @@ class SyncBillingCustomersCommand extends Command
         return $syncedCount;
     }
 
-    /**
-     * Enrich customers with ODP and port numbers from direct database if available
-     */
     private function enrichPortsFromDirectDatabase(BillingInstance $tenant): void
     {
         try {
@@ -434,9 +408,6 @@ class SyncBillingCustomersCommand extends Command
         }
     }
 
-    /**
-     * Recalculate ODP used_ports and status for a billing instance
-     */
     private function recalculateOdpCapacity(BillingInstance $tenant): void
     {
         try {
@@ -465,9 +436,6 @@ class SyncBillingCustomersCommand extends Command
         }
     }
 
-    /**
-     * Sync ODPs via RESTful API (/central/odps) if available on CI3
-     */
     private function syncOdpsViaRestApi(BillingInstance $tenant): int
     {
         if (empty($tenant->domain_url)) {
@@ -505,7 +473,6 @@ class SyncBillingCustomersCommand extends Command
                         $lat = !empty($odpItem['latitude']) ? (string)$odpItem['latitude'] : null;
                         $lng = !empty($odpItem['longitude']) ? (string)$odpItem['longitude'] : null;
 
-                        // Fallback to surveyed master ODP coordinates in Central if remote is empty
                         if (empty($lat) || empty($lng)) {
                             $masterOdp = Odp::where('code_odp', $normalizedCode)
                                 ->whereNotNull('latitude')
@@ -518,7 +485,6 @@ class SyncBillingCustomersCommand extends Command
                             }
                         }
 
-                        // Fallback to sample customer coordinates if still empty
                         if (empty($lat) || empty($lng)) {
                             $sampleCust = Customer::where('billing_node_id', $tenant->id)
                                 ->where(function ($q) use ($normalizedCode, $clean, $rawCode) {
@@ -570,9 +536,6 @@ class SyncBillingCustomersCommand extends Command
         return 0;
     }
 
-    /**
-     * Auto-discover missing ODPs from customer records for this billing instance
-     */
     private function autoDiscoverMissingOdps(BillingInstance $tenant): void
     {
         $odpNames = Customer::where('billing_node_id', $tenant->id)
@@ -605,7 +568,6 @@ class SyncBillingCustomersCommand extends Command
                     ->where('latitude', '!=', '0')
                     ->first();
 
-                // If customer has no coordinates, check if another surveyed ODP exists
                 $masterOdp = null;
                 if (!$sampleCust || empty($sampleCust->latitude)) {
                     $masterOdp = Odp::where('code_odp', $code)
@@ -642,7 +604,6 @@ class SyncBillingCustomersCommand extends Command
                 $createdCount++;
             }
 
-            // Keep customer odp_name normalized
             Customer::where('billing_node_id', $tenant->id)
                 ->where('odp_name', $rawName)
                 ->update(['odp_name' => $code]);
@@ -653,10 +614,6 @@ class SyncBillingCustomersCommand extends Command
         }
     }
 
-
-    /**
-     * Map CI3 c_status values to Central Ticket System status
-     */
     private function mapStatus(?string $ci3Status): string
     {
         if (empty($ci3Status)) return 'active';

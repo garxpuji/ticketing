@@ -51,17 +51,11 @@ class Ticket extends Model
         return $this->hasMany(TicketTimeline::class);
     }
 
-    /**
-     * Check if the ticket is already closed and immutable
-     */
     public function isClosed(): bool
     {
         return $this->status === TicketStatus::Close->value;
     }
 
-    /**
-     * Accessor for closed_at timestamp based on closing timeline or updated_at
-     */
     public function getClosedAtAttribute()
     {
         if ($this->status !== TicketStatus::Close->value) {
@@ -76,9 +70,6 @@ class Ticket extends Model
         return $this->updated_at;
     }
 
-    /**
-     * Accessor for technician action / remark (cleaned without client device audit trail)
-     */
     public function getActionRemarkAttribute(): string
     {
         if ($this->relationLoaded('timelines')) {
@@ -97,25 +88,17 @@ class Ticket extends Model
         return '-';
     }
 
-    /**
-     * Clean technician action / remark for display and export:
-     * - Strips client device info suffix (e.g. " dari Windows 10 127.0.0.1 Chrome 153.0.0.0")
-     * - Strips status change prefix (e.g. "Ubah status ke Selesai (Close): ")
-     */
+    // Strips audit suffix (" dari Windows ...") and status prefix ("Ubah status ke ...:") for export/UI.
     public function cleanActionRemark(?string $remark): string
     {
         if (empty($remark)) {
             return '-';
         }
 
-        // 1. Strip device/browser audit log suffix
         $cleaned = preg_replace('/\s+dari\s+(?:Windows|Unknown|Android|iOS|MacOS|Macintosh|Linux|Chrome|Edge|Firefox|Safari|Opera|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1).*$/i', '', $remark);
         $cleaned = trim((string) $cleaned);
 
-        // 2. Strip "Ubah status ke [Status] ([Close]):" prefix
         $cleaned = preg_replace('/^ubah\s+status\s+(?:ke\s+)?[^:]*:\s*/i', '', $cleaned);
-
-        // Also handle case where there was no colon e.g. "Ubah status ke Selesai (Close)"
         $cleaned = preg_replace('/^ubah\s+status\s+(?:ke\s+)?[^(:]*(?:\([^)]*\))?\s*$/i', '', (string) $cleaned);
 
         $cleaned = trim((string) $cleaned);
@@ -125,9 +108,6 @@ class Ticket extends Model
         return $cleaned !== '' ? $cleaned : '-';
     }
 
-    /**
-     * Accessor for combined report description
-     */
     public function getKeteranganLaporanAttribute(): string
     {
         if ($this->category_name && $this->problem_description && $this->category_name !== $this->problem_description) {

@@ -25,17 +25,11 @@ class TelegramService
         $this->baseUrl  = rtrim((string) config('services.telegram.base_url', 'https://api.telegram.org'), '/');
     }
 
-    /**
-     * Check if Telegram bot token is configured.
-     */
     public function isConfigured(): bool
     {
         return !empty($this->botToken);
     }
 
-    /**
-     * Build standard HTTP client with IPv4 preference, SSL verification, and optional proxy.
-     */
     protected function buildHttpClient(int $timeout = 6): PendingRequest
     {
         $verifySsl = (bool) config('services.telegram.verify_ssl', true);
@@ -65,13 +59,6 @@ class TelegramService
         return $client;
     }
 
-    /**
-     * Send a raw HTML text message to Telegram group / chat / forum topic.
-     *
-     * @param string $text Message formatted in HTML
-     * @param string|null $targetChatId Target Telegram Chat ID (defaults to global config)
-     * @param string|null $targetTopicId Optional Topic / Thread ID for forum supergroups
-     */
     public function sendMessage(string $text, ?string $targetChatId = null, ?string $targetTopicId = null): bool
     {
         $chatId = $targetChatId ?: $this->chatId;
@@ -110,11 +97,7 @@ class TelegramService
         }
     }
 
-    /**
-     * Send a test verification message to specific group / topic.
-     *
-     * @return array{success: bool, message: string}
-     */
+    /** @return array{success: bool, message: string} */
     public function sendTestMessage(string $chatId, ?string $topicId = null, string $groupName = 'Grup'): array
     {
         if (empty($this->botToken)) {
@@ -165,16 +148,11 @@ class TelegramService
         }
     }
 
-    /**
-     * Resolve target Telegram destinations for a ticket based on its group and assigned technician.
-     *
-     * @return array<int, array{chat_id: string, topic_id: ?string, source: string}>
-     */
+    /** @return array<int, array{chat_id: string, topic_id: ?string, source: string}> */
     public function resolveDestinations(Ticket $ticket): array
     {
         $destinations = [];
 
-        // 1. Direct group assigned to ticket
         $ticketGroup = $ticket->relationLoaded('technicianGroup')
             ? $ticket->technicianGroup
             : $ticket->technicianGroup()->first();
@@ -187,7 +165,6 @@ class TelegramService
             ];
         }
 
-        // 2. Assigned technician's group (if different)
         $tech = $ticket->relationLoaded('assignedTechnician')
             ? $ticket->assignedTechnician
             : $ticket->assignedTechnician()->first();
@@ -219,7 +196,6 @@ class TelegramService
             }
         }
 
-        // 3. Fallback to global central chat_id if no specific group destinations configured
         if (empty($destinations) && !empty($this->chatId)) {
             $destinations[] = [
                 'chat_id'  => (string) $this->chatId,
@@ -231,25 +207,15 @@ class TelegramService
         return $destinations;
     }
 
-    /**
-     * Build and send formatted notification for ticket lifecycle events to all resolved group destinations.
-     *
-     * @param Ticket $ticket
-     * @param string $eventType 'ticket_created' | 'technician_assigned' | 'status_updated'
-     * @param string|null $remark
-     * @param User|null $actor
-     * @return bool
-     */
+    /** @param 'ticket_created'|'technician_assigned'|'status_updated' $eventType */
     public function sendTicketNotification(Ticket $ticket, string $eventType, ?string $remark = null, ?User $actor = null): bool
     {
         if (!$this->isConfigured()) {
             return false;
         }
 
-        // Ensure relations loaded
         $ticket->loadMissing(['billingInstance', 'assignedTechnician.technicianGroup', 'technicianGroup']);
 
-        // Header and Icon based on event & status
         $status = strtolower($ticket->status instanceof TicketStatus ? $ticket->status->value : (string) $ticket->status);
         switch ($eventType) {
             case 'ticket_created':
@@ -270,14 +236,12 @@ class TelegramService
                 break;
         }
 
-        // Badge Status
         $badgeStatus = match ($status) {
             'process'        => '🔵 <b>SEDANG DIPROSES</b>',
             'close', 'done'  => '🟢 <b>SELESAI (CLOSE)</b>',
             default          => '🟡 <b>PENDING (MENUNGGU)</b>',
         };
 
-        // Sanitasi teks aman HTML
         $escNumber   = htmlspecialchars($ticket->ticket_number, ENT_QUOTES, 'UTF-8');
         $escTenant   = htmlspecialchars($ticket->billingInstance?->name ?? 'Central System', ENT_QUOTES, 'UTF-8');
         $escName     = htmlspecialchars($ticket->customer_name, ENT_QUOTES, 'UTF-8');
@@ -287,21 +251,18 @@ class TelegramService
         $escCategory = htmlspecialchars($ticket->category_name ?? 'Gangguan Umum', ENT_QUOTES, 'UTF-8');
         $escProblem  = htmlspecialchars($ticket->problem_description ?? '-', ENT_QUOTES, 'UTF-8');
 
-        // Teknisi & Tim
         $techName  = $ticket->assignedTechnician?->name;
         $escTech   = $techName ? htmlspecialchars($techName, ENT_QUOTES, 'UTF-8') : '<i>Belum ditugaskan</i>';
 
         $group = $ticket->technicianGroup ?? $ticket->assignedTechnician?->technicianGroup;
         $escGroup = $group ? htmlspecialchars("{$group->name} ({$group->code})", ENT_QUOTES, 'UTF-8') : null;
 
-        // Aktor / Pengupdate
         $actorName = $actor?->name ?? $ticket->created_by_name ?? 'System';
         $actorRole = $actor?->role ? ucfirst($actor->role) : ($ticket->created_by_role ? ucfirst($ticket->created_by_role) : 'Admin');
         $escActor  = htmlspecialchars("{$actorName} ({$actorRole})", ENT_QUOTES, 'UTF-8');
 
         $timeNow = now()->setTimezone('Asia/Jakarta')->format('d-m-Y H:i:s') . ' WIB';
 
-        // Susun template pesan
         $lines = [
             $headerTitle,
             "━━━━━━━━━━━━━━━━━━━━",
@@ -330,7 +291,6 @@ class TelegramService
         $lines[] = "👤 <b>Oleh:</b> {$escActor}";
         $lines[] = "🕒 <b>Waktu:</b> {$timeNow}";
 
-        // Tautan peta jika koordinat tersedia
         if (!empty($ticket->latitude) && !empty($ticket->longitude)) {
             $lat = trim($ticket->latitude);
             $lng = trim($ticket->longitude);

@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - MANAGEMENT TICKET</title>
+    <title>Masuk - Gayuhnet Central Ticketing</title>
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
-    <!-- Prevent FOUC: Apply dark or light class immediately -->
     <script>
         if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
             document.documentElement.classList.add('dark');
@@ -13,114 +12,135 @@
             document.documentElement.classList.remove('dark');
         }
     </script>
-    <!-- Compiled Vite Assets (Tailwind CSS v4 & App JS) -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Authentication Stylesheet (Neumorphism Design System) -->
-    <link rel="stylesheet" href="{{ asset('css/auth.css') }}">
 </head>
-<body class="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden transition-colors duration-200">
-
-    <!-- Theme Toggle Floating Button -->
-    <div class="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
-        <button type="button" onclick="toggleTheme()" class="neu-theme-toggle w-10 h-10 rounded-2xl text-slate-600 dark:text-amber-300 flex items-center justify-center focus:outline-none" title="Ganti Mode Terang atau Gelap" aria-label="Ganti mode tampilan">
-            <i class="fa-solid fa-moon text-sm block dark:hidden"></i>
-            <i class="fa-solid fa-sun text-sm hidden dark:block"></i>
+<body class="min-h-dvh flex flex-col justify-between p-4 sm:p-6 transition-colors duration-150">
+    <header class="w-full max-w-5xl mx-auto flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <img src="{{ asset('images/logo.png') }}" alt="Logo Gayuhnet" width="32" height="32" class="w-8 h-8 object-contain">
+            <span class="text-sm font-bold tracking-tight">Gayuhnet Central Ticketing</span>
+        </div>
+        <button type="button"
+            onclick="toggleTheme()"
+            class="min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center gn-btn-secondary"
+            title="Ganti tema terang atau gelap"
+            aria-label="Ganti tema terang atau gelap">
+            <i class="fa-solid fa-moon text-xs block dark:hidden" aria-hidden="true"></i>
+            <i class="fa-solid fa-sun text-xs hidden dark:block" style="color: var(--gn-orange);" aria-hidden="true"></i>
         </button>
-    </div>
+    </header>
 
-    <!-- Main Card Container -->
-    <div class="w-full max-w-[420px] relative z-10 py-4">
-        <div class="neu-card rounded-[38px] p-7 sm:p-9 transition-colors">
+    <main class="w-full max-w-[420px] mx-auto my-8">
+        <div class="gn-surface p-6 sm:p-8 relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-1" style="background-color: var(--gn-orange);" aria-hidden="true"></div>
 
-            <!-- Logo Raised Disc (Aligned Center) -->
-            <div class="flex justify-center mb-5">
-                <div class="neu-disc w-28 h-28 sm:w-32 sm:h-32 rounded-full flex items-center justify-center p-4 transition-transform duration-300 hover:scale-105 select-none">
-                    <img src="{{ asset('images/logo.png') }}" alt="Gayuhnet Logo" class="w-20 h-20 sm:w-24 sm:h-24 object-contain">
-                </div>
+            <div class="mb-6">
+                <img src="{{ asset('images/logo.png') }}" alt="Gayuhnet" width="48" height="48" fetchpriority="high" class="w-12 h-12 object-contain mb-4">
+                <h1 class="gn-page-title">Masuk ke Central Ticketing</h1>
+                <p class="text-xs sm:text-sm gn-muted mt-1.5">Gunakan email atau nomor telepon akun operasional Anda.</p>
             </div>
 
-            <!-- Welcome Title & Subtitle -->
-            <div class="text-center mb-6">
-                <h2 class="text-xl sm:text-2xl font-bold text-slate-800 dark:text-white tracking-tight">Selamat Datang</h2>
-                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Masuk ke akun Anda untuk melanjutkan</p>
-            </div>
-
-            <!-- Tab Switcher (Email / Phone) -->
-            <div class="grid grid-cols-2 gap-3.5 mb-6">
-                <button type="button" id="tabEmail" onclick="switchLoginMode('email')" 
-                        class="neu-tab-active py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200">
-                    <i class="fa-solid fa-envelope text-xs sm:text-sm text-orange-500" id="tabEmailIcon"></i>
+            <div class="grid grid-cols-2 gap-2 mb-5" role="group" aria-label="Pilih metode masuk">
+                <button type="button"
+                    id="tabEmail"
+                    aria-pressed="true"
+                    onclick="switchLoginMode('email')"
+                    class="period-segment-btn is-active min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-lg border flex items-center justify-center gap-2 text-xs font-semibold">
+                    <i class="fa-solid fa-envelope text-xs" aria-hidden="true"></i>
                     <span>Email</span>
                 </button>
-                <button type="button" id="tabPhone" onclick="switchLoginMode('phone')" 
-                        class="neu-tab-inactive py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold transition-all duration-200">
-                    <i class="fa-solid fa-phone text-xs sm:text-sm text-slate-400 dark:text-slate-500" id="tabPhoneIcon"></i>
-                    <span>Phone</span>
+                <button type="button"
+                    id="tabPhone"
+                    aria-pressed="false"
+                    onclick="switchLoginMode('phone')"
+                    class="period-segment-btn min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-lg border flex items-center justify-center gap-2 text-xs font-semibold">
+                    <i class="fa-solid fa-phone text-xs" aria-hidden="true"></i>
+                    <span>Nomor Telepon</span>
                 </button>
             </div>
 
             @if($errors->any())
-                <div class="mb-5 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2.5">
-                    <i class="fa-solid fa-circle-exclamation text-sm text-rose-500 shrink-0"></i>
+                <div role="alert" class="mb-5 p-3 rounded-lg border gn-status-danger text-xs font-medium flex items-start gap-2.5" style="border-color: currentColor;">
+                    <i class="fa-solid fa-circle-exclamation text-sm mt-0.5 shrink-0" aria-hidden="true"></i>
                     <span>{{ $errors->first() }}</span>
                 </div>
             @endif
 
-            <!-- Login Form -->
-            <form action="{{ route('login') }}" method="POST" class="space-y-4 sm:space-y-5">
+            <form action="{{ route('login') }}" method="POST" class="space-y-4">
                 @csrf
 
-                <!-- Input: Email atau Telepon -->
                 <div>
-                    <label id="loginInputLabel" class="block text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400 mb-2">
-                        EMAIL ATAU TELEPON
+                    <label for="loginInputField" id="loginInputLabel" class="block text-xs font-semibold mb-1.5">
+                        Email atau nomor telepon
                     </label>
-                    <div class="neu-inset-field rounded-2xl flex items-center px-4 py-1.5 relative">
-                        <i class="fa-solid fa-user text-slate-400 text-xs sm:text-sm mr-3 shrink-0" id="loginFieldIcon"></i>
-                        <input type="text" name="email" id="loginInputField" value="{{ old('email') }}" required autofocus
-                               class="w-full py-2.5 bg-transparent border-none focus:outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs sm:text-sm font-medium"
-                               placeholder="Masukkan email atau nomor telepon">
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 gn-muted pointer-events-none">
+                            <i class="fa-solid fa-user text-xs" id="loginFieldIcon" aria-hidden="true"></i>
+                        </span>
+                        <input type="text"
+                            name="email"
+                            id="loginInputField"
+                            value="{{ old('email') }}"
+                            required
+                            autofocus
+                            autocomplete="username"
+                            class="w-full pl-9 pr-3 py-2.5 min-h-[44px] gn-input text-sm"
+                            placeholder="nama@gayuh.net.id">
                     </div>
                 </div>
 
-                <!-- Input: Password with Show/Hide Eye Icon -->
                 <div>
-                    <label class="block text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400 mb-2">
-                        PASSWORD
+                    <label for="passwordInput" class="block text-xs font-semibold mb-1.5">
+                        Kata sandi
                     </label>
-                    <div class="neu-inset-field rounded-2xl flex items-center px-4 py-1.5 relative">
-                        <i class="fa-solid fa-lock text-slate-400 text-xs sm:text-sm mr-3 shrink-0"></i>
-                        <input type="password" name="password" id="passwordInput" required
-                               class="w-full py-2.5 pr-8 bg-transparent border-none focus:outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs sm:text-sm font-medium"
-                               placeholder="Masukkan password">
-                        <button type="button" onclick="togglePasswordVisibility()" id="togglePasswordBtn"
-                                class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
-                                title="Tampilkan password" aria-label="Tampilkan atau sembunyikan password">
-                            <i class="fa-regular fa-eye text-xs sm:text-sm" id="passwordEyeIcon"></i>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 gn-muted pointer-events-none">
+                            <i class="fa-solid fa-lock text-xs" aria-hidden="true"></i>
+                        </span>
+                        <input type="password"
+                            name="password"
+                            id="passwordInput"
+                            required
+                            autocomplete="current-password"
+                            class="w-full pl-9 pr-11 py-2.5 min-h-[44px] gn-input text-sm"
+                            placeholder="Masukkan kata sandi">
+                        <button type="button"
+                            onclick="togglePasswordVisibility()"
+                            id="togglePasswordBtn"
+                            class="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md gn-muted"
+                            title="Tampilkan kata sandi"
+                            aria-label="Tampilkan atau sembunyikan kata sandi">
+                            <i class="fa-regular fa-eye text-xs" id="passwordEyeIcon" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
 
-                <!-- Remember Me Checkbox -->
-                <div class="flex items-center gap-2.5 select-none pt-1">
-                    <input type="checkbox" name="remember" id="rememberMe" value="1" {{ old('remember') ? 'checked' : '' }} class="neu-checkbox w-4 h-4 sm:w-4 sm:h-4">
-                    <label for="rememberMe" class="text-xs text-slate-600 dark:text-slate-400 font-medium cursor-pointer">
-                        Ingat Saya
+                <div class="flex items-center gap-2.5 pt-1">
+                    <input type="checkbox"
+                        name="remember"
+                        id="rememberMe"
+                        value="1"
+                        {{ old('remember') ? 'checked' : '' }}
+                        class="w-4 h-4 rounded accent-[#1E2B7A] dark:accent-[#F59B42]">
+                    <label for="rememberMe" class="text-xs font-medium gn-muted">
+                        Tetap masuk di perangkat ini
                     </label>
                 </div>
 
-                <!-- Submit Button -->
                 <button type="submit"
-                        class="neu-submit-btn w-full min-h-[48px] py-3 px-5 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2 focus:outline-none mt-2">
-                    <span>Masuk</span>
-                    <i class="fa-solid fa-arrow-right text-xs"></i>
+                    data-loading-text="Memeriksa akun..."
+                    class="gn-btn-primary w-full min-h-[46px] py-2.5 px-5 text-sm flex items-center justify-center mt-2">
+                    Masuk ke Dashboard
                 </button>
             </form>
         </div>
-    </div>
+    </main>
 
-    <!-- Scripts: Theme, Password Toggle & Tab Switcher -->
+    <footer class="w-full max-w-5xl mx-auto text-center text-xs gn-muted">
+        &copy; {{ date('Y') }} Gayuhnet Central Ticketing.
+    </footer>
+
     <script>
         function toggleTheme() {
             if (document.documentElement.classList.contains('dark')) {
@@ -136,54 +156,32 @@
             const passwordInput = document.getElementById('passwordInput');
             const eyeIcon = document.getElementById('passwordEyeIcon');
             const toggleBtn = document.getElementById('togglePasswordBtn');
-
             if (!passwordInput || !eyeIcon) return;
 
-            if (passwordInput.type === 'password') {
-                passwordInput.type = 'text';
-                eyeIcon.classList.remove('fa-eye');
-                eyeIcon.classList.add('fa-eye-slash');
-                toggleBtn.setAttribute('title', 'Sembunyikan password');
-            } else {
-                passwordInput.type = 'password';
-                eyeIcon.classList.remove('fa-eye-slash');
-                eyeIcon.classList.add('fa-eye');
-                toggleBtn.setAttribute('title', 'Tampilkan password');
-            }
+            const show = passwordInput.type === 'password';
+            passwordInput.type = show ? 'text' : 'password';
+            eyeIcon.classList.toggle('fa-eye', !show);
+            eyeIcon.classList.toggle('fa-eye-slash', show);
+            toggleBtn.setAttribute('title', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
         }
 
         function switchLoginMode(mode) {
             const tabEmail = document.getElementById('tabEmail');
             const tabPhone = document.getElementById('tabPhone');
-            const tabEmailIcon = document.getElementById('tabEmailIcon');
-            const tabPhoneIcon = document.getElementById('tabPhoneIcon');
             const inputLabel = document.getElementById('loginInputLabel');
             const inputField = document.getElementById('loginInputField');
             const fieldIcon = document.getElementById('loginFieldIcon');
 
-            if (mode === 'phone') {
-                tabPhone.className = 'neu-tab-active py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200';
-                tabEmail.className = 'neu-tab-inactive py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold transition-all duration-200';
+            const isPhone = mode === 'phone';
+            tabPhone.classList.toggle('is-active', isPhone);
+            tabEmail.classList.toggle('is-active', !isPhone);
+            tabPhone.setAttribute('aria-pressed', isPhone ? 'true' : 'false');
+            tabEmail.setAttribute('aria-pressed', isPhone ? 'false' : 'true');
 
-                tabPhoneIcon.className = 'fa-solid fa-phone text-xs sm:text-sm text-orange-500';
-                tabEmailIcon.className = 'fa-solid fa-envelope text-xs sm:text-sm text-slate-400 dark:text-slate-500';
-
-                inputLabel.textContent = 'NOMOR TELEPON';
-                inputField.placeholder = 'Contoh: 081234567890';
-                inputField.type = 'tel';
-                fieldIcon.className = 'fa-solid fa-phone text-slate-400 text-xs sm:text-sm mr-3 shrink-0';
-            } else {
-                tabEmail.className = 'neu-tab-active py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-bold transition-all duration-200';
-                tabPhone.className = 'neu-tab-inactive py-2.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold transition-all duration-200';
-
-                tabEmailIcon.className = 'fa-solid fa-envelope text-xs sm:text-sm text-orange-500';
-                tabPhoneIcon.className = 'fa-solid fa-phone text-xs sm:text-sm text-slate-400 dark:text-slate-500';
-
-                inputLabel.textContent = 'EMAIL ATAU TELEPON';
-                inputField.placeholder = 'Masukkan email atau nomor telepon';
-                inputField.type = 'text';
-                fieldIcon.className = 'fa-solid fa-user text-slate-400 text-xs sm:text-sm mr-3 shrink-0';
-            }
+            inputLabel.textContent = isPhone ? 'Nomor telepon' : 'Email atau nomor telepon';
+            inputField.placeholder = isPhone ? '08xxxxxxxxxx' : 'nama@gayuh.net.id';
+            inputField.type = isPhone ? 'tel' : 'text';
+            fieldIcon.className = isPhone ? 'fa-solid fa-phone text-xs' : 'fa-solid fa-user text-xs';
             inputField.focus();
         }
     </script>

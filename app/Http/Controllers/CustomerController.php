@@ -15,37 +15,28 @@ use Symfony\Component\Process\Process;
 
 class CustomerController extends Controller
 {
-    /**
-     * Display centralized customer directory with global search & multi-filters
-     */
     public function index(Request $request)
     {
         $user = Auth::user();
 
-        // Base query with billingNode relationship
         $query = Customer::with('billingNode');
 
-        // Global Search across 60 billing servers by no_services, name, phone, address, or odp_name
         if ($request->filled('search')) {
             $query->search($request->search);
         }
 
-        // Filter by Billing Origin Node
         if ($request->filled('billing_node_id')) {
             $query->where('billing_node_id', $request->billing_node_id);
         }
 
-        // Filter by Subscription Status (active, isolated, inactive)
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        // Filter by ODP Name
         if ($request->filled('odp_name')) {
             $query->where('odp_name', $request->odp_name);
         }
 
-        // Sorting by no_services or name (asc / desc)
         $sortBy = $request->get('sort_by');
         $sortDir = strtolower($request->get('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
@@ -57,7 +48,6 @@ class CustomerController extends Controller
 
         $customers = $query->paginate(25)->withQueryString();
 
-        // Overall Stats via single aggregated query to eliminate multiple full table scans
         $stats = Customer::toBase()
             ->selectRaw("
                 COUNT(*) as total,
@@ -95,12 +85,6 @@ class CustomerController extends Controller
         ));
     }
 
-    /**
-     * Fast AJAX Live Search for Customer Autocomplete in Modals
-     *
-     * @param Request $request
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function liveSearch(Request $request)
     {
         $q = trim($request->get('q', ''));
@@ -153,12 +137,6 @@ class CustomerController extends Controller
         ]);
     }
 
-    /**
-     * Get customers for modal dropdown from remote Billing Instance API or local database fallback
-     *
-     * @param string|int $id
-     * @return \Illuminate\Http\JsonResponse
-     */
     public function getBillingCustomers(string|int $id)
     {
         $customers = [];
@@ -175,7 +153,6 @@ class CustomerController extends Controller
                     'tenant_code' => $billingInstance->tenant_code,
                 ];
 
-                // 1. Prioritize local database (populated via RESTful API sync) for blazing fast response
                 $localCustomers = Customer::where('billing_node_id', $billingInstance->id)->get();
 
                 if ($localCustomers->isNotEmpty()) {
@@ -197,7 +174,6 @@ class CustomerController extends Controller
                     $source = 'local_synced_api';
                 }
 
-                // 2. If local database is empty, query CI3 RESTful API directly (/central/customers or /api/customers)
                 if (empty($customers) && !empty($billingInstance->domain_url)) {
                     $domainUrl = rtrim($billingInstance->domain_url, '/');
                     foreach (["{$domainUrl}/central/customers", "{$domainUrl}/api/customers"] as $apiUrl) {
@@ -221,7 +197,6 @@ class CustomerController extends Controller
                     }
                 }
 
-                // 3. Fallback: Direct DB connection if configured
                 if (empty($customers)) {
                     $conn = $billingInstance->getDatabaseConnection() 
                         ?: ($billingInstance->tenant_code === 'BILL-001' ? DB::connection('billing_ci3') : null);
@@ -264,7 +239,6 @@ class CustomerController extends Controller
             }
         }
 
-        // Fallback: fetch customers from local Customer and Ticket database for this billing instance
         if (empty($customers)) {
             $dbCustomers = Customer::where(function ($q) use ($id) {
                 if ($id !== 'all') {
@@ -326,9 +300,6 @@ class CustomerController extends Controller
         ]);
     }
 
-    /**
-     * Trigger manual sync of billing instance customer data
-     */
     public function syncBilling(Request $request)
     {
         $tenantCode = $request->input('tenant_code');
@@ -355,7 +326,6 @@ class CustomerController extends Controller
         $rawIp = $request->filled('ip_address') ? $request->input('ip_address') : null;
         $liveSession = null;
 
-        // Auto-discover live session and IP from MikroTik active connection / queue
         $billing = $customer->billingNode;
         if ($billing && !empty($billing->domain_url)) {
             try {
@@ -374,7 +344,6 @@ class CustomerController extends Controller
 
                     if (!empty($netData['ip_address']) && filter_var($netData['ip_address'], FILTER_VALIDATE_IP)) {
                         $rawIp = $rawIp ?: $netData['ip_address'];
-                        // Persist auto-discovered live IP and PPPoE
                         $customer->update([
                             'ip_address' => $netData['ip_address'],
                             'pppoe_user' => $netData['pppoe_user'] ?? $customer->pppoe_user,
@@ -445,7 +414,6 @@ class CustomerController extends Controller
             ], 500);
         }
 
-        // Parse Packet Loss
         $packetLoss = null;
         if (preg_match('/(\d+)%\s*(?:packet\s*)?loss/i', $output, $lossMatch)) {
             $packetLoss = (int) $lossMatch[1];
@@ -453,7 +421,6 @@ class CustomerController extends Controller
             $packetLoss = ($exitCode === 0) ? 0 : 100;
         }
 
-        // Parse Latency
         $avgLatency = null;
         $minLatency = null;
         $maxLatency = null;
@@ -478,7 +445,6 @@ class CustomerController extends Controller
             $avgLatency = round(array_sum($latencies) / count($latencies), 1);
         }
 
-        // Determine Status
         if ($packetLoss === 0 && ($avgLatency !== null || $exitCode === 0)) {
             $status = 'online';
         } elseif ($packetLoss > 0 && $packetLoss < 100) {
@@ -511,9 +477,6 @@ class CustomerController extends Controller
         ]);
     }
 
-    /**
-     * Update customer IP Address & PPPoE User manually from Central UI
-     */
     public function updateNetworkInfo(Request $request, Customer $customer)
     {
         $validated = $request->validate([

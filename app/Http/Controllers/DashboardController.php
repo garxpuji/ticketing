@@ -98,6 +98,7 @@ class DashboardController extends Controller
 
         $tenants = BillingInstance::where('is_active', true)->withCount('customers')->get();
         $technicians = User::where('role', 'technician')->where('is_active', true)->get();
+        $technicianGroups = \App\Models\TechnicianGroup::where('is_active', true)->orderBy('name')->get();
         $totalCustomersCount = \App\Models\Customer::count();
 
         return view('dashboard', compact(
@@ -108,6 +109,7 @@ class DashboardController extends Controller
             'totalCount',
             'tenants',
             'technicians',
+            'technicianGroups',
             'totalCustomersCount',
             'trendLabels',
             'trendCreated',

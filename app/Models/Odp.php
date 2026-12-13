@@ -41,9 +41,7 @@ class Odp extends Model
         'occupancy_percentage',
     ];
 
-    /**
-     * Backward-compatible accessors; master ODP is unified across all billing nodes
-     */
+    // Backward-compatible accessors; master ODP is unified across all billing nodes.
     public function getBillingNodeAttribute(): ?BillingInstance
     {
         return $this->connected_nodes->first();
@@ -54,25 +52,16 @@ class Odp extends Model
         return $this->billing_node;
     }
 
-    /**
-     * User who created or last maintained this ODP
-     */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    /**
-     * Relationship to customers mapped by ODP code
-     */
     public function customers(): HasMany
     {
         return $this->hasMany(Customer::class, 'odp_name', 'code_odp');
     }
 
-    /**
-     * Get all connected billing instances whose clients occupy ports on this physical ODP
-     */
     public function getConnectedNodesAttribute()
     {
         return BillingInstance::whereIn('id', function ($q) {
@@ -83,9 +72,6 @@ class Odp extends Model
         })->get(['id', 'tenant_code', 'name']);
     }
 
-    /**
-     * Get customers strictly scoped to this ODP's billing node to avoid cross-tenant leakage
-     */
     public function getScopedCustomersAttribute()
     {
         $cleanCode = preg_replace('/^ODP-/i', '', $this->code_odp);
@@ -96,9 +82,6 @@ class Odp extends Model
             ->get();
     }
 
-    /**
-     * Get complete port slot matrix from 1 to total_ports with connected customers across billing nodes
-     */
     public function getPortMatrix(?int $billingNodeId = null): array
     {
         $cleanCode = preg_replace('/^ODP-/i', '', $this->code_odp);
@@ -180,9 +163,6 @@ class Odp extends Model
     }
 
 
-    /**
-     * Accessor for full public photo URL
-     */
     public function getPhotoUrlAttribute(): ?string
     {
         if (!empty($this->photo_path) && Storage::disk('public')->exists($this->photo_path)) {
@@ -192,17 +172,11 @@ class Odp extends Model
         return null;
     }
 
-    /**
-     * Accessor for available port count
-     */
     public function getAvailablePortsAttribute(): int
     {
         return max(0, $this->total_ports - $this->used_ports);
     }
 
-    /**
-     * Accessor for occupancy percentage
-     */
     public function getOccupancyPercentageAttribute(): int
     {
         if ($this->total_ports <= 0) {
@@ -212,9 +186,6 @@ class Odp extends Model
         return min(100, (int) round(($this->used_ports / $this->total_ports) * 100));
     }
 
-    /**
-     * Scope query to ODPs with valid GPS coordinates
-     */
     public function scopeHasGpsCoordinates(Builder $query): Builder
     {
         return $query->whereNotNull('latitude')
@@ -225,9 +196,6 @@ class Odp extends Model
             ->where('longitude', '!=', '0');
     }
 
-    /**
-     * Scope query to ODPs without valid GPS coordinates
-     */
     public function scopeWithoutGpsCoordinates(Builder $query): Builder
     {
         return $query->where(function (Builder $q) {
@@ -240,9 +208,6 @@ class Odp extends Model
         });
     }
 
-    /**
-     * Scope query to search across ODP code, name, address, or notes
-     */
     public function scopeSearch(Builder $query, ?string $keyword): Builder
     {
         if (empty($keyword)) {
@@ -259,9 +224,6 @@ class Odp extends Model
         });
     }
 
-    /**
-     * Scope query to ODPs associated with a specific billing node (via connected customers)
-     */
     public function scopeForBillingNode(Builder $query, ?int $billingNodeId): Builder
     {
         if (empty($billingNodeId)) {

@@ -19,9 +19,6 @@ class DatabaseBackupService
         $this->ensureDirectoryExists();
     }
 
-    /**
-     * Ensure the backup directory exists and is protected.
-     */
     protected function ensureDirectoryExists(): void
     {
         if (!File::exists($this->backupDir)) {
@@ -35,20 +32,11 @@ class DatabaseBackupService
         }
     }
 
-    /**
-     * Get backup directory path.
-     */
     public function getBackupDirectory(): string
     {
         return $this->backupDir;
     }
 
-    /**
-     * Create a full database backup.
-     *
-     * @param bool $compress Whether to compress the output using Gzip (.sql.gz)
-     * @return array Backup metadata
-     */
     public function createBackup(bool $compress = false): array
     {
         $startTime = microtime(true);
@@ -71,13 +59,11 @@ class DatabaseBackupService
                 $engineUsed = 'sqlite-copy';
                 $tablesCount = 1;
             } else {
-                // Try mysqldump first if available
                 $dumpSuccess = $this->tryMysqldump($dbConfig, $sqlPath);
                 if ($dumpSuccess) {
                     $engineUsed = 'mysqldump';
                     $tablesCount = count(DB::select('SHOW TABLES'));
                 } else {
-                    // Fallback to pure PHP PDO dumper
                     $tablesCount = $this->dumpWithPdo($sqlPath);
                     $engineUsed = 'php-pdo';
                 }
@@ -86,7 +72,6 @@ class DatabaseBackupService
             $finalFilename = $sqlFilename;
             $finalPath = $sqlPath;
 
-            // Compress with Gzip if requested
             if ($compress && File::exists($sqlPath)) {
                 $gzFilename = $baseName . '.sql.gz';
                 $gzPath = $this->backupDir . DIRECTORY_SEPARATOR . $gzFilename;
@@ -129,9 +114,6 @@ class DatabaseBackupService
         }
     }
 
-    /**
-     * Dump database using native mysqldump binary if accessible.
-     */
     protected function tryMysqldump(array $config, string $outputPath): bool
     {
         $host = $config['host'] ?? '127.0.0.1';
@@ -177,7 +159,6 @@ class DatabaseBackupService
             return true;
         }
 
-        // Clean up partial/error output file
         if (File::exists($outputPath)) {
             File::delete($outputPath);
         }
@@ -185,9 +166,6 @@ class DatabaseBackupService
         return false;
     }
 
-    /**
-     * Pure PHP PDO SQL Dumper - 100% reliable across any platform (Windows, Linux, DBngin).
-     */
     protected function dumpWithPdo(string $outputPath): int
     {
         $pdo = DB::connection()->getPdo();
@@ -198,7 +176,6 @@ class DatabaseBackupService
             throw new \RuntimeException("Tidak dapat membuat file backup di: {$outputPath}");
         }
 
-        // Header
         $now = date('Y-m-d H:i:s');
         $header = <<<SQL
 -- ========================================================
@@ -216,7 +193,6 @@ SET NAMES utf8mb4;
 SQL;
         fwrite($handle, $header . "\n");
 
-        // Fetch all tables
         $tables = [];
         $stmt = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'");
         while ($row = $stmt->fetch(PDO::FETCH_NUM)) {
@@ -224,7 +200,6 @@ SQL;
         }
 
         foreach ($tables as $table) {
-            // Write Drop and Create Table
             fwrite($handle, "\n-- --------------------------------------------------------\n");
             fwrite($handle, "-- Struktur Tabel `{$table}`\n");
             fwrite($handle, "-- --------------------------------------------------------\n\n");
@@ -234,14 +209,12 @@ SQL;
             $createSql = $createStmt['Create Table'] ?? '';
             fwrite($handle, $createSql . ";\n\n");
 
-            // Write Data
             fwrite($handle, "-- Dumping data untuk tabel `{$table}`\n");
 
             $countStmt = $pdo->query("SELECT COUNT(*) FROM `{$table}`");
             $rowCount = (int) $countStmt->fetchColumn();
 
             if ($rowCount > 0) {
-                // Chunk queries to keep memory low
                 $offset = 0;
                 $chunkSize = 200;
 
@@ -283,7 +256,6 @@ SQL;
             fwrite($handle, "\n");
         }
 
-        // Footer
         $totalTables = count($tables);
         $footer = "\n-- ========================================================\n"
                 . "-- Selesai Ekspor Seluruh Tabel ({$totalTables} Tabel)\n"
@@ -296,9 +268,6 @@ SQL;
         return count($tables);
     }
 
-    /**
-     * Dump SQLite file.
-     */
     protected function dumpSqlite(string $sqliteDbPath, string $outputPath): void
     {
         if (!File::exists($sqliteDbPath)) {
@@ -308,9 +277,6 @@ SQL;
         File::copy($sqliteDbPath, $outputPath);
     }
 
-    /**
-     * Compress a file using Gzip.
-     */
     protected function compressFile(string $sourcePath, string $destPath): bool
     {
         if (!function_exists('gzopen')) {
@@ -336,11 +302,6 @@ SQL;
         return File::exists($destPath);
     }
 
-    /**
-     * List all available backups with metadata.
-     *
-     * @return array
-     */
     public function listBackups(): array
     {
         if (!File::exists($this->backupDir)) {
@@ -353,7 +314,6 @@ SQL;
         foreach ($files as $file) {
             $name = $file->getFilename();
 
-            // Only recognize .sql and .sql.gz files
             if (!str_ends_with($name, '.sql') && !str_ends_with($name, '.sql.gz')) {
                 continue;
             }
@@ -374,15 +334,11 @@ SQL;
             ];
         }
 
-        // Sort descending by created timestamp
         usort($backups, fn($a, $b) => $b['timestamp'] <=> $a['timestamp']);
 
         return $backups;
     }
 
-    /**
-     * Get validated absolute path of a backup file.
-     */
     public function getBackupPath(string $filename): ?string
     {
         $cleanName = basename($filename);
@@ -401,9 +357,6 @@ SQL;
         return null;
     }
 
-    /**
-     * Delete a backup file by filename.
-     */
     public function deleteBackup(string $filename): bool
     {
         $path = $this->getBackupPath($filename);
@@ -415,12 +368,6 @@ SQL;
         return false;
     }
 
-    /**
-     * Remove backups older than specified retention days.
-     *
-     * @param int $retentionDays
-     * @return int Number of files deleted
-     */
     public function cleanOldBackups(int $retentionDays = 14): int
     {
         $backups = $this->listBackups();
@@ -438,9 +385,6 @@ SQL;
         return $deletedCount;
     }
 
-    /**
-     * Convert bytes to human-readable format.
-     */
     public function formatBytes(int $bytes, int $precision = 2): string
     {
         if ($bytes <= 0) return '0 B';

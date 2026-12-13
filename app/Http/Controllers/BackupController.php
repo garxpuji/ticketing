@@ -8,6 +8,7 @@ use App\Services\DatabaseBackupService;
 use App\Services\TelegramService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -19,9 +20,6 @@ class BackupController extends Controller
         protected TelegramService $telegramService
     ) {}
 
-    /**
-     * Display database backup management dashboard.
-     */
     public function index(): View
     {
         $backups = $this->backupService->listBackups();
@@ -34,7 +32,6 @@ class BackupController extends Controller
         $dbName = $dbConfig['database'] ?? '-';
         $dbDriver = strtoupper($dbConfig['driver'] ?? $defaultConn);
 
-        // Get database table count
         $tableCount = 0;
         try {
             $tableCount = count(DB::select("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'"));
@@ -56,9 +53,6 @@ class BackupController extends Controller
         ));
     }
 
-    /**
-     * Create a new database backup manually.
-     */
     public function create(Request $request): RedirectResponse
     {
         $compress = $request->boolean('gzip', true);
@@ -70,9 +64,8 @@ class BackupController extends Controller
             return redirect()->route('backups.index')->with('error', 'Gagal membuat backup: ' . ($result['error'] ?? 'Terjadi kesalahan sistem.'));
         }
 
-        // Optional Telegram notification
         if ($notify && $this->telegramService->isConfigured()) {
-            $userName = htmlspecialchars(auth()->user()?->name ?? 'Admin', ENT_QUOTES, 'UTF-8');
+            $userName = htmlspecialchars(Auth::user()?->name ?? 'Admin', ENT_QUOTES, 'UTF-8');
             $msg = "💾 <b>DATABASE BACKUP MANUAL BERHASIL</b>\n";
             $msg .= "━━━━━━━━━━━━━━━━━━━━\n";
             $msg .= "<b>Admin:</b> {$userName}\n";
@@ -89,9 +82,6 @@ class BackupController extends Controller
         );
     }
 
-    /**
-     * Download backup file securely.
-     */
     public function download(string $filename): BinaryFileResponse
     {
         $cleanName = basename($filename);
@@ -110,9 +100,6 @@ class BackupController extends Controller
         ]);
     }
 
-    /**
-     * Delete a backup file.
-     */
     public function destroy(string $filename): RedirectResponse
     {
         $cleanName = basename($filename);
@@ -129,10 +116,7 @@ class BackupController extends Controller
         return redirect()->route('backups.index')->with('error', "Gagal menghapus file '{$cleanName}'.");
     }
 
-    /**
-     * Clean old backups older than specified days.
-     */
-    public function clean(Request $request)
+    public function clean(Request $request): RedirectResponse
     {
         $days = (int) $request->input('days', 14);
         if ($days < 1) $days = 14;

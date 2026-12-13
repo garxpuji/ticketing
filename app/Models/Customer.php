@@ -37,58 +37,39 @@ class Customer extends Model
         'monthly_fee' => 'decimal:2',
     ];
 
-    /**
-     * Billing Node / Billing Instance relationship
-     */
     public function billingNode(): BelongsTo
     {
         return $this->belongsTo(BillingInstance::class, 'billing_node_id');
     }
 
-    /**
-     * Alias for billingNode for backwards compatibility
-     */
+    // Alias for billingNode kept for backwards compatibility.
     public function billingInstance(): BelongsTo
     {
         return $this->belongsTo(BillingInstance::class, 'billing_node_id');
     }
 
-    /**
-     * Relationship to tickets by no_services
-     */
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class, 'no_services', 'no_services');
     }
 
-    /**
-     * Relationship to ODP master data
-     */
     public function odp(): BelongsTo
     {
         return $this->belongsTo(Odp::class, 'odp_name', 'code_odp');
     }
 
-    /**
-     * Relationship to tickets strictly scoped to this customer's billing node
-     */
+    // Scoped to billing_node_id so identical no_services across tenants never leak tickets.
     public function scopedTicketsRelation(): HasMany
     {
         return $this->hasMany(Ticket::class, 'no_services', 'no_services')
             ->where('billing_instance_id', $this->billing_node_id);
     }
 
-    /**
-     * Get tickets strictly scoped to this customer's billing node to prevent cross-tenant leakage
-     */
     public function scopedTickets()
     {
         return $this->scopedTicketsRelation()->latest()->get();
     }
 
-    /**
-     * Scope query to customers with valid GPS coordinates.
-     */
     public function scopeHasGpsCoordinates(Builder $query): Builder
     {
         return $query->whereNotNull('latitude')
@@ -99,9 +80,6 @@ class Customer extends Model
             ->where('longitude', '!=', '0');
     }
 
-    /**
-     * Scope query to customers without valid GPS coordinates.
-     */
     public function scopeWithoutGpsCoordinates(Builder $query): Builder
     {
         return $query->where(function (Builder $q) {
@@ -114,9 +92,6 @@ class Customer extends Model
         });
     }
 
-    /**
-     * Scope query to search across standard customer identification columns.
-     */
     public function scopeSearch(Builder $query, ?string $keyword): Builder
     {
         if (empty($keyword)) {

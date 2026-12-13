@@ -17,9 +17,6 @@ use Illuminate\Support\Str;
 
 class OdpController extends Controller
 {
-    /**
-     * Display the interactive ODP map and directory
-     */
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -58,7 +55,6 @@ class OdpController extends Controller
                 ->values();
         };
 
-        // 1. Base query for physical ODP boxes (globally unified master)
         $baseQuery = Odp::query();
 
         if ($billingNodeId) {
@@ -73,7 +69,6 @@ class OdpController extends Controller
             $baseQuery->search($search);
         }
 
-        // 2. Map query for valid GPS coordinates to plot on Leaflet map
         $mapQuery = (clone $baseQuery)
             ->hasGpsCoordinates()
             ->withCount(['customers' => function ($q) use ($billingNodeId) {
@@ -84,7 +79,6 @@ class OdpController extends Controller
 
         $markedOdps = $mapQuery->get();
 
-        // Attach billing summary and physical port occupancy to map markers
         foreach ($markedOdps as $m) {
             $mNodes = $getNodeCollection($m->code_odp);
             $m->connected_billing_nodes = $mNodes;
@@ -98,7 +92,6 @@ class OdpController extends Controller
             }
         }
 
-        // 3. Aggregate stats
         $totalOdps = (clone $baseQuery)->count();
         $markedCount = (clone $baseQuery)->hasGpsCoordinates()->count();
         $unmarkedCount = max(0, $totalOdps - $markedCount);
@@ -117,7 +110,6 @@ class OdpController extends Controller
             'damaged'     => $statusCountsGroup['damaged'] ?? 0,
         ];
 
-        // Total capacity & used port aggregates
         $portStats = (clone $baseQuery)
             ->selectRaw('COALESCE(SUM(total_ports), 0) as total_capacity, COALESCE(SUM(used_ports), 0) as total_used')
             ->first();
@@ -134,7 +126,6 @@ class OdpController extends Controller
         }
         $overallPortOccupancy = $totalCapacity > 0 ? round(($totalUsedPorts / $totalCapacity) * 100) : 0;
 
-        // 4. Paginated ODP Table List
         $tableQuery = (clone $baseQuery)
             ->with(['creator:id,name'])
             ->withCount(['customers' => function ($q) use ($billingNodeId) {
@@ -151,11 +142,9 @@ class OdpController extends Controller
             $tableQuery->search($search);
         }
 
-        // Sorting (Ascending & Descending by Nama / Kode ODP)
         $sortBy = $request->query('sort_by', 'name');
         $sortDir = strtolower($request->query('sort_dir', 'asc'));
 
-        // Support combined sort param if provided, e.g. sort=name_asc or sort=name_desc
         if ($request->filled('sort')) {
             $parts = explode('_', $request->query('sort'));
             $dir = array_pop($parts);
@@ -204,7 +193,6 @@ class OdpController extends Controller
         $odpList = $tableQuery->paginate(15)
             ->withQueryString();
 
-        // Enrich paginated rows with cross-tenant billing nodes and occupancy stats
         foreach ($odpList as $odp) {
             $odpNodes = $getNodeCollection($odp->code_odp);
             $odp->connected_billing_nodes = $odpNodes;
@@ -217,7 +205,7 @@ class OdpController extends Controller
             }
         }
 
-        // 5. Safe billing instance list
+        // Omit billing credentials since billingMap is serialized into page JSON.
         $billingInstances = BillingInstance::where('is_active', true)
             ->select(['id', 'name', 'tenant_code'])
             ->get();
@@ -242,9 +230,6 @@ class OdpController extends Controller
     }
 
 
-    /**
-     * Store a newly created ODP in MariaDB
-     */
     public function store(Request $request)
     {
         $user = Auth::user();
@@ -270,7 +255,6 @@ class OdpController extends Controller
         $clean = strtoupper(trim((string)preg_replace('/-C[0-9]+$/i', '', $clean)));
         $normalizedCode = 'ODP-' . $clean;
 
-        // Check unique code across all Central Master ODPs
         $exists = Odp::where('code_odp', $normalizedCode)->exists();
         if ($exists) {
             return back()->withInput()->with('error', 'Kode ODP [' . $normalizedCode . '] sudah terdaftar di Master ODP Central.');
@@ -302,7 +286,6 @@ class OdpController extends Controller
             'created_by'      => $user->id,
         ]);
 
-        // Auto-broadcast dan sinkronkan ODP baru ke semua billing instances
         $this->broadcastOdpToBillingInstances($odp);
         Cache::forget('odp_customer_billing_nodes_map');
 
@@ -317,9 +300,6 @@ class OdpController extends Controller
         return redirect()->route('odp.index')->with('success', 'ODP [' . $odp->code_odp . '] berhasil disimpan dan disinkronkan ke seluruh billing instance.');
     }
 
-    /**
-     * Synchronize all ODP master data directly from billing databases (ODP only, no customer dependency)
-     */
     public function syncBillingOdps(Request $request, OdpSyncService $syncService)
     {
         $user = Auth::user();
@@ -355,9 +335,6 @@ class OdpController extends Controller
         return redirect()->route('odp.index')->with('success', $message);
     }
 
-    /**
-     * Get single ODP detail with connected customers
-     */
     public function show(string|int $id)
     {
         $odp = Odp::with(['creator:id,name'])
@@ -376,9 +353,6 @@ class OdpController extends Controller
         ]);
     }
 
-    /**
-     * Update ODP details
-     */
     public function update(Request $request, string|int $id)
     {
         $user = Auth::user();
@@ -404,7 +378,6 @@ class OdpController extends Controller
         $photoPath = $odp->photo_path;
 
         if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
-            // Delete existing photo if present
             if ($odp->photo_path && Storage::disk('public')->exists($odp->photo_path)) {
                 Storage::disk('public')->delete($odp->photo_path);
             }
@@ -430,7 +403,6 @@ class OdpController extends Controller
 
         $odp->update($updateData);
 
-        // Broadcast updates to billing instances and clear cache
         $this->broadcastOdpToBillingInstances($odp);
         Cache::forget('odp_customer_billing_nodes_map');
 
@@ -445,9 +417,6 @@ class OdpController extends Controller
         return redirect()->route('odp.index')->with('success', 'Perubahan data ODP [' . $odp->code_odp . '] berhasil disimpan.');
     }
 
-    /**
-     * Dedicated quick photo upload endpoint (accessible by Admin, Operator & Technician)
-     */
     public function uploadPhoto(Request $request, string|int $id)
     {
         $request->validate([
@@ -457,7 +426,6 @@ class OdpController extends Controller
         $odp = Odp::findOrFail($id);
 
         if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
-            // Clean old photo
             if ($odp->photo_path && Storage::disk('public')->exists($odp->photo_path)) {
                 Storage::disk('public')->delete($odp->photo_path);
             }
@@ -487,9 +455,6 @@ class OdpController extends Controller
         return back()->with('error', 'Gagal memproses unggahan foto ODP.');
     }
 
-    /**
-     * Delete ODP record and photo file (Admin only)
-     */
     public function destroy(string|int $id)
     {
         $user = Auth::user();
@@ -499,7 +464,6 @@ class OdpController extends Controller
 
         $odp = Odp::findOrFail($id);
 
-        // Delete photo file if present
         if ($odp->photo_path && Storage::disk('public')->exists($odp->photo_path)) {
             Storage::disk('public')->delete($odp->photo_path);
         }
@@ -510,16 +474,12 @@ class OdpController extends Controller
         return redirect()->route('odp.index')->with('success', 'ODP [' . $code . '] berhasil dihapus dari database.');
     }
 
-    /**
-     * Get port allocation matrix and connected customers for an ODP
-     */
     public function ports(int $id)
     {
         $user = Auth::user();
         $odp = Odp::findOrFail($id);
         $matrix = $odp->getPortMatrix();
 
-        // Get all connected billing nodes for this physical ODP across Central from connected customers
         $cleanCode = preg_replace('/^ODP-/i', '', $odp->code_odp);
         $allNodes = DB::table('customers')
             ->join('billing_instances', 'customers.billing_node_id', '=', 'billing_instances.id')
@@ -549,9 +509,6 @@ class OdpController extends Controller
         ]);
     }
 
-    /**
-     * Live search customers to assign to a port
-     */
     public function searchAvailableCustomers(Request $request, int $id)
     {
         $odp = Odp::findOrFail($id);
@@ -586,9 +543,6 @@ class OdpController extends Controller
         ]);
     }
 
-    /**
-     * Assign a customer to a specific ODP port
-     */
     public function assignPort(Request $request, int $id)
     {
         $user = Auth::user();
@@ -610,7 +564,6 @@ class OdpController extends Controller
         $customer = Customer::findOrFail($validated['customer_id']);
 
         return DB::transaction(function () use ($odp, $customer, $portNumber) {
-            // If another customer was previously on this exact port in this physical ODP, detach them and sync billing
             $previousCustomer = Customer::where('odp_name', $odp->code_odp)
                 ->where('port_number', $portNumber)
                 ->where('id', '!=', $customer->id)
@@ -623,16 +576,13 @@ class OdpController extends Controller
                 $this->syncCustomerToBillingNode($odp, $previousCustomer, null);
             }
 
-            // Assign customer to this ODP and port
             $customer->update([
                 'odp_name'    => $odp->code_odp,
                 'port_number' => $portNumber,
             ]);
 
-            // Sync to remote billing node if connected
             $this->syncCustomerToBillingNode($odp, $customer, $portNumber);
 
-            // Recalculate used_ports and status
             $usedCount = Customer::where('odp_name', $odp->code_odp)
                 ->whereNotNull('port_number')
                 ->pluck('port_number')
@@ -663,9 +613,6 @@ class OdpController extends Controller
         });
     }
 
-    /**
-     * Detach a customer from an ODP port
-     */
     public function detachPort(Request $request, int $id)
     {
         $user = Auth::user();
@@ -702,10 +649,8 @@ class OdpController extends Controller
                 'port_number' => null,
             ]);
 
-            // Sync detach to billing node
             $this->syncCustomerToBillingNode($odp, $customer, null);
 
-            // Recalculate used_ports and status across all rows of this physical ODP
             $usedCount = Customer::where('odp_name', $odp->code_odp)
                 ->whereNotNull('port_number')
                 ->pluck('port_number')
@@ -742,9 +687,6 @@ class OdpController extends Controller
     }
 
 
-    /**
-     * Sync customer ODP & port changes back to the connected billing node database
-     */
     protected function syncCustomerToBillingNode(Odp $odp, Customer $customer, ?int $portNumber): void
     {
         if (empty($customer->remote_customer_id)) {
@@ -785,9 +727,6 @@ class OdpController extends Controller
         }
     }
 
-    /**
-     * Broadcast newly created or updated ODP to all active billing instances asynchronously
-     */
     protected function broadcastOdpToBillingInstances(Odp $odp): void
     {
         BroadcastOdpToBillingInstancesJob::dispatch($odp);

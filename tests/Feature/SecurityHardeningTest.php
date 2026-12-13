@@ -215,5 +215,33 @@ class SecurityHardeningTest extends TestCase
         $this->assertContains('GET', config('cors.allowed_methods'));
         $this->assertContains('POST', config('cors.allowed_methods'));
     }
+
+    public function test_csp_allows_vite_hot_origin_only_in_local_environment(): void
+    {
+        $hotPath = public_path('hot');
+        $hadHot = is_file($hotPath);
+        $originalHot = $hadHot ? file_get_contents($hotPath) : null;
+
+        try {
+            file_put_contents($hotPath, "https://central-ticketing.test:5173\n");
+
+            $testingResponse = $this->get('/login');
+            $testingCsp = (string) $testingResponse->headers->get('Content-Security-Policy');
+            $this->assertStringNotContainsString('https://central-ticketing.test:5173', $testingCsp);
+
+            $this->app->detectEnvironment(fn () => 'local');
+            $localResponse = $this->get('/login');
+            $localCsp = (string) $localResponse->headers->get('Content-Security-Policy');
+            $this->assertStringContainsString('https://central-ticketing.test:5173', $localCsp);
+            $this->assertStringContainsString('wss://central-ticketing.test:5173', $localCsp);
+        } finally {
+            $this->app->detectEnvironment(fn () => 'testing');
+            if ($hadHot && $originalHot !== null) {
+                file_put_contents($hotPath, $originalHot);
+            } elseif (is_file($hotPath)) {
+                unlink($hotPath);
+            }
+        }
+    }
 }
 

@@ -3,85 +3,67 @@
 @section('title', 'Maps ODP & Infrastruktur Jaringan')
 
 @push('styles')
-<!-- Leaflet CSS & MarkerCluster CSS -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
-<link rel="stylesheet" href="{{ asset('css/maps.css') }}">
 <style>
-    /* ODP Pin Styles */
     .custom-odp-pin {
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 9px;
+        border-radius: 8px;
         color: #ffffff;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
         border: 2px solid #ffffff;
         font-size: 11px;
-        transition: transform 0.2s ease;
+        transition: transform 0.15s ease;
     }
     .custom-odp-pin:hover {
-        transform: scale(1.15);
+        transform: scale(1.12);
     }
-    .custom-odp-pin.active { background-color: #10B981; }
-    .custom-odp-pin.full { background-color: #F59E0B; }
-    .custom-odp-pin.maintenance { background-color: #0284C7; }
-    .custom-odp-pin.damaged { background-color: #EF4444; }
+    .custom-odp-pin.active { background-color: #15803d; }
+    .custom-odp-pin.full { background-color: #b45309; }
+    .custom-odp-pin.maintenance { background-color: #0369a1; }
+    .custom-odp-pin.damaged { background-color: #be123c; }
 
-    /* Map Click Picking Crosshair Cursor */
     .map-picking-mode {
         cursor: crosshair !important;
     }
 
-    /* Modal Backdrop Transitions */
     .modal-backdrop {
-        background-color: rgba(15, 23, 42, 0.65);
-        backdrop-filter: blur(4px);
+        background-color: rgba(11, 16, 32, 0.68);
     }
 </style>
 @endpush
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header Banner -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden transition-colors">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-transparent"></div>
+<div class="space-y-5">
+    <div class="gn-surface p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 flex-shrink-0">
-                    <i class="fa-solid fa-network-wired text-base"></i>
-                </div>
-                <span>Maps ODP (Optical Distribution Point)</span>
-            </h1>
-            <p class="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1">
-                Visualisasi persebaran kotak ODP fiber optik, kapasitas port splitter, dan dokumentasi foto fisik di lapangan.
+            <h1 class="gn-page-title">Maps ODP & Port Splitter</h1>
+            <p class="text-xs sm:text-sm gn-muted mt-1">
+                Sebaran titik ODP fiber optik, kapasitas port splitter, dan dokumentasi foto lapangan.
             </p>
         </div>
-        <!-- Right Stat Badges -->
-        <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40 text-xs font-semibold">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Total ODP: <strong class="font-bold">{{ number_format($totalOdps) }}</strong></span>
+        <div class="flex items-center gap-2 flex-wrap">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);">
+                <span>Total ODP: <strong>{{ number_format($totalOdps) }}</strong></span>
             </div>
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200/80 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/40 text-xs font-semibold">
-                <i class="fa-solid fa-plug text-[10px]"></i>
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg gn-status-pending text-xs font-semibold tabular-nums">
                 <span>Port: <strong>{{ number_format($totalUsedPorts) }}/{{ number_format($totalCapacity) }}</strong> ({{ $overallPortOccupancy }}%)</span>
             </div>
         </div>
     </div>
 
-    <!-- Filter & Map Controls Bar -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 rounded-2xl shadow-sm space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4 transition-colors">
-        <!-- Status & Server Filter -->
-        <div class="flex flex-wrap items-center gap-2.5">
+    <div class="gn-surface p-4 space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4">
+        <div class="flex flex-wrap items-center gap-2">
             @if($user->role !== 'technician')
-            <!-- Server Billing Selector -->
             <form method="GET" action="{{ route('odp.index') }}" class="inline-flex items-center">
                 @if(request('status'))
                     <input type="hidden" name="status" value="{{ request('status') }}">
                 @endif
-                <select name="billing_node_id" onchange="this.form.submit()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-800 dark:hover:bg-slate-700/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer">
+                <label for="odpBillingSelect" class="sr-only">Filter server billing</label>
+                <select id="odpBillingSelect" name="billing_node_id" onchange="this.form.submit()" class="px-3 py-1.5 min-h-[40px] gn-input text-xs font-semibold">
                     <option value="">Semua Server Billing</option>
                     @foreach($billingInstances as $b)
                         <option value="{{ $b->id }}" {{ request('billing_node_id') == $b->id ? 'selected' : '' }}>
@@ -90,133 +72,109 @@
                     @endforeach
                 </select>
             </form>
-
-            <span class="w-px h-5 bg-slate-200 dark:bg-slate-700 hidden sm:inline-block"></span>
             @endif
 
-            <!-- Status Filter Pills -->
             <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs font-semibold text-slate-400 dark:text-slate-500 mr-1 hidden md:inline uppercase tracking-wider">Status:</span>
-                
                 <a href="{{ route('odp.index', array_merge(request()->except(['status', 'page']), ['status' => 'all'])) }}"
-                   class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {{ !request('status') || request('status') === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}">
-                    Semua <span class="ml-1 opacity-80">({{ number_format($statusCounts['all']) }})</span>
+                   class="map-status-pill {{ !request('status') || request('status') === 'all' ? 'pill-active-all' : 'pill-inactive' }}">
+                    Semua <span class="opacity-85 tabular-nums">({{ number_format($statusCounts['all']) }})</span>
                 </a>
-
                 <a href="{{ route('odp.index', array_merge(request()->except(['status', 'page']), ['status' => 'active'])) }}"
-                   class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {{ request('status') === 'active' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}">
-                    Tersedia <span class="ml-1 opacity-80">({{ number_format($statusCounts['active']) }})</span>
+                   class="map-status-pill {{ request('status') === 'active' ? 'pill-active-active' : 'pill-inactive' }}">
+                    Tersedia <span class="opacity-85 tabular-nums">({{ number_format($statusCounts['active']) }})</span>
                 </a>
-
                 <a href="{{ route('odp.index', array_merge(request()->except(['status', 'page']), ['status' => 'full'])) }}"
-                   class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {{ request('status') === 'full' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}">
-                    Penuh <span class="ml-1 opacity-80">({{ number_format($statusCounts['full']) }})</span>
+                   class="map-status-pill {{ request('status') === 'full' ? 'pill-active-isolated' : 'pill-inactive' }}">
+                    Penuh <span class="opacity-85 tabular-nums">({{ number_format($statusCounts['full']) }})</span>
                 </a>
-
                 <a href="{{ route('odp.index', array_merge(request()->except(['status', 'page']), ['status' => 'maintenance'])) }}"
-                   class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {{ request('status') === 'maintenance' ? 'bg-sky-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}">
-                    Maintenance <span class="ml-1 opacity-80">({{ number_format($statusCounts['maintenance']) }})</span>
+                   class="map-status-pill {{ request('status') === 'maintenance' ? 'pill-active-free' : 'pill-inactive' }}">
+                    Maintenance <span class="opacity-85 tabular-nums">({{ number_format($statusCounts['maintenance']) }})</span>
                 </a>
-
                 <a href="{{ route('odp.index', array_merge(request()->except(['status', 'page']), ['status' => 'damaged'])) }}"
-                   class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all {{ request('status') === 'damaged' ? 'bg-rose-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}">
-                    Gangguan <span class="ml-1 opacity-80">({{ number_format($statusCounts['damaged']) }})</span>
+                   class="map-status-pill {{ request('status') === 'damaged' ? 'pill-active-inactive' : 'pill-inactive' }}">
+                    Gangguan <span class="opacity-85 tabular-nums">({{ number_format($statusCounts['damaged']) }})</span>
                 </a>
             </div>
         </div>
 
-        <!-- Action Controls -->
-        <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-            <!-- Pusatkan Peta -->
-            <button type="button" onclick="centerOdpMapOnMarkers()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition-all" title="Pusatkan Peta ke Sebaran ODP">
-                <i class="fa-solid fa-crosshairs text-emerald-500"></i> Pusatkan
+        <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="centerOdpMapOnMarkers()" class="map-action-btn">
+                <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                <span>Pusatkan</span>
             </button>
-
-            <!-- Lokasi Saya -->
-            <button type="button" onclick="locateUserPositionOdp()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition-all" title="Deteksi Lokasi GPS Saya">
-                <i class="fa-solid fa-location-arrow text-teal-500"></i> Lokasi Saya
+            <button type="button" onclick="locateUserPositionOdp()" class="map-action-btn">
+                <i class="fa-solid fa-location-arrow" aria-hidden="true"></i>
+                <span>Lokasi Saya</span>
             </button>
-
-            <!-- Toggle Layer Satelit -->
-            <button type="button" onclick="toggleOdpSatelliteLayer()" id="satelliteToggleBtnOdp" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition-all">
-                <i class="fa-solid fa-layer-group text-sky-500"></i> <span id="layerNameTextOdp">Satelit</span>
+            <button type="button" onclick="toggleOdpSatelliteLayer()" id="satelliteToggleBtnOdp" class="map-action-btn">
+                <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                <span id="layerNameTextOdp">Satelit</span>
             </button>
 
             @if(in_array($user->role, ['admin', 'operator']))
-            <!-- Sync ODP dari Billing Trigger -->
-            <button type="button" onclick="triggerOdpSync()" id="btnSyncBillingOdp" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold shadow-sm shadow-sky-600/20 flex items-center gap-1.5 transition-all" title="Sinkronkan seluruh master data ODP langsung dari database billing tanpa data pelanggan">
-                <i class="fa-solid fa-arrows-rotate" id="iconSyncBillingOdp"></i> <span id="textSyncBillingOdp">Sync dari Billing</span>
+            <button type="button" onclick="triggerOdpSync()" id="btnSyncBillingOdp" class="map-action-btn">
+                <i class="fa-solid fa-arrows-rotate" id="iconSyncBillingOdp" aria-hidden="true"></i>
+                <span id="textSyncBillingOdp">Sync Billing</span>
             </button>
-
-            <!-- Tambah ODP Baru Modal Trigger -->
-            <button type="button" onclick="openAddOdpModal()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-sm shadow-emerald-600/20 flex items-center gap-1.5 transition-all">
-                <i class="fa-solid fa-plus"></i> Tambah ODP
+            <button type="button" onclick="openAddOdpModal()" class="map-action-btn btn-sync">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>Tambah ODP</span>
             </button>
             @endif
         </div>
     </div>
 
-    <!-- Active Picking Mode Notification Banner (Hidden by default) -->
-    <div id="pickingNotification" class="hidden p-3 bg-amber-500 text-white rounded-xl shadow-lg flex items-center justify-between transition-all animate-pulse">
-        <div class="flex items-center gap-2.5 text-xs font-bold">
-            <i class="fa-solid fa-crosshairs text-base"></i>
-            <span>Mode Pilih Titik Aktif: Klik pada peta di lokasi fisik ODP untuk mengisi koordinat secara otomatis!</span>
+    <div id="pickingNotification" class="hidden p-3.5 rounded-xl border flex items-center justify-between gap-3" style="background-color: var(--gn-navy); color: #ffffff; border-color: var(--gn-orange);">
+        <div class="flex items-center gap-2.5 text-xs font-semibold">
+            <i class="fa-solid fa-crosshairs text-sm" style="color: var(--gn-orange);" aria-hidden="true"></i>
+            <span>Mode pilih titik aktif: klik pada peta di lokasi fisik ODP untuk mengisi koordinat otomatis.</span>
         </div>
-        <button type="button" onclick="cancelMapPicking()" class="px-2.5 py-1 bg-white/20 hover:bg-white/30 text-white rounded-lg text-xs font-semibold">
+        <button type="button" onclick="cancelMapPicking()" class="min-h-[36px] px-3 py-1 bg-white/15 hover:bg-white/25 text-white rounded-lg text-xs font-semibold shrink-0">
             Batal
         </button>
     </div>
 
-    <!-- Map Container -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden relative">
-        <div id="odpMap" class="w-full h-[520px] sm:h-[620px] z-10"></div>
-        
-        <!-- Floating Legend on Map -->
-        <div class="absolute bottom-4 left-4 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-md text-[11px] space-y-1.5">
-            <div class="font-bold text-slate-800 dark:text-slate-200 mb-1 flex items-center gap-1.5">
-                <i class="fa-solid fa-circle-info text-emerald-500"></i> Status ODP:
+    <div class="gn-surface overflow-hidden relative">
+        <div id="odpMap"
+             data-is-technician="{{ $user->role === 'technician' ? 'true' : 'false' }}"
+             data-sync-url="{{ route('odp.sync') }}"
+             data-billing-node-id="{{ request('billing_node_id') ?? '' }}"
+             class="w-full h-[460px] sm:h-[600px] z-10"></div>
+
+        <div class="absolute bottom-4 left-4 z-20 gn-surface p-3 shadow-md text-[11px] space-y-1.5">
+            <div class="font-bold mb-1">Status ODP</div>
+            <div class="flex items-center gap-2 gn-muted">
+                <span class="w-3 h-3 rounded bg-[#15803d]" aria-hidden="true"></span>
+                <span>Tersedia (port kosong)</span>
             </div>
-            <div class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                <span class="w-3 h-3 rounded-md bg-emerald-500 flex items-center justify-center text-white text-[8px]"><i class="fa-solid fa-check"></i></span>
-                <span>Tersedia (Port Kosong)</span>
+            <div class="flex items-center gap-2 gn-muted">
+                <span class="w-3 h-3 rounded bg-[#b45309]" aria-hidden="true"></span>
+                <span>Penuh</span>
             </div>
-            <div class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                <span class="w-3 h-3 rounded-md bg-amber-500 flex items-center justify-center text-white text-[8px]"><i class="fa-solid fa-plug"></i></span>
-                <span>Penuh (Full Port)</span>
-            </div>
-            <div class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                <span class="w-3 h-3 rounded-md bg-sky-600 flex items-center justify-center text-white text-[8px]"><i class="fa-solid fa-wrench"></i></span>
+            <div class="flex items-center gap-2 gn-muted">
+                <span class="w-3 h-3 rounded bg-[#0369a1]" aria-hidden="true"></span>
                 <span>Maintenance</span>
             </div>
-            <div class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                <span class="w-3 h-3 rounded-md bg-rose-500 flex items-center justify-center text-white text-[8px]"><i class="fa-solid fa-triangle-exclamation"></i></span>
-                <span>Gangguan / Rusak</span>
+            <div class="flex items-center gap-2 gn-muted">
+                <span class="w-3 h-3 rounded bg-[#be123c]" aria-hidden="true"></span>
+                <span>Gangguan / rusak</span>
             </div>
         </div>
     </div>
 
-    <!-- ODP Table & Search Section -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden transition-colors">
-        <!-- Card Header -->
-        <div class="p-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-start gap-3">
-                <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm flex-shrink-0 mt-0.5">
-                    <i class="fa-solid fa-list-check"></i>
-                </div>
-                <div>
-                    <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
-                        <span>Daftar Master Data ODP</span>
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40">
-                            {{ $odpList->total() }} ODP
-                        </span>
-                    </h3>
-                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                        Kelola data titik ODP, kapasitas port splitter, dan update dokumentasi foto fisik ODP.
-                    </p>
-                </div>
+    <div class="gn-surface overflow-hidden">
+        <div class="p-4 sm:p-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="border-color: var(--gn-line);">
+            <div>
+                <h2 class="font-bold text-sm sm:text-base flex items-center gap-2 flex-wrap">
+                    <span>Daftar Master Data ODP</span>
+                    <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold tabular-nums" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);">
+                        {{ $odpList->total() }} ODP
+                    </span>
+                </h2>
+                <p class="text-xs gn-muted mt-0.5">Kelola titik ODP, kapasitas port splitter, dan foto fisik lapangan.</p>
             </div>
 
-            <!-- Search & Sort Form -->
             <form action="{{ route('odp.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
                 @if(request('status'))
                     <input type="hidden" name="status" value="{{ request('status') }}">
@@ -225,48 +183,125 @@
                     <input type="hidden" name="billing_node_id" value="{{ request('billing_node_id') }}">
                 @endif
 
-                <!-- Sorting Dropdown (Nama ODP Ascending & Descending) -->
                 <div class="relative">
-                    <select name="sort" onchange="this.form.submit()" class="pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer">
+                    <label for="odpSortSelect" class="sr-only">Urutkan data ODP</label>
+                    <select id="odpSortSelect" name="sort" data-no-searchable onchange="this.form.submit()" class="pl-8 pr-3 py-1.5 min-h-[42px] sm:min-h-[38px] gn-input text-xs font-semibold">
                         <option value="name_asc" {{ ($sortBy === 'name' && $sortDir === 'asc') ? 'selected' : '' }}>
-                            Nama ODP: A → Z (Ascending)
+                            Nama ODP: A-Z
                         </option>
                         <option value="name_desc" {{ ($sortBy === 'name' && $sortDir === 'desc') ? 'selected' : '' }}>
-                            Nama ODP: Z → A (Descending)
+                            Nama ODP: Z-A
                         </option>
                         <option value="code_odp_asc" {{ ($sortBy === 'code_odp' && $sortDir === 'asc') ? 'selected' : '' }}>
-                            Kode ODP: A → Z (Ascending)
+                            Kode ODP: A-Z
                         </option>
                         <option value="code_odp_desc" {{ ($sortBy === 'code_odp' && $sortDir === 'desc') ? 'selected' : '' }}>
-                            Kode ODP: Z → A (Descending)
+                            Kode ODP: Z-A
                         </option>
                         <option value="updated_at_desc" {{ ($sortBy === 'updated_at') ? 'selected' : '' }}>
                             Terbaru Diperbarui
                         </option>
                     </select>
-                    <i class="fa-solid fa-arrow-down-short-wide absolute left-2.5 top-2.5 text-slate-400 text-xs pointer-events-none"></i>
+                    <i class="fa-solid fa-arrow-down-short-wide absolute left-2.5 top-1/2 -translate-y-1/2 gn-muted text-xs pointer-events-none" aria-hidden="true"></i>
                 </div>
 
                 <div class="relative w-full sm:w-60">
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari kode ODP, alamat, nama..." 
-                           class="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500">
-                    <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-slate-400 text-xs"></i>
+                    <label for="odpSearchInput" class="sr-only">Cari kode ODP, alamat, atau nama</label>
+                    <input type="text" id="odpSearchInput" name="search" value="{{ request('search') }}" placeholder="Cari kode ODP, alamat, nama..."
+                           class="w-full pl-8 pr-3 py-1.5 min-h-[42px] sm:min-h-[38px] gn-input text-xs">
+                    <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 gn-muted text-xs pointer-events-none" aria-hidden="true"></i>
                 </div>
-                <button type="submit" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold">
+                <button type="submit" class="min-h-[42px] sm:min-h-[38px] px-3.5 py-1.5 text-xs gn-btn-primary">
                     Cari
                 </button>
                 @if(request('search') || request('sort') || request('sort_by'))
-                <a href="{{ route('odp.index', request()->only(['status', 'billing_node_id'])) }}" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-xs" title="Reset pencarian dan urutan">
+                <a href="{{ route('odp.index', request()->only(['status', 'billing_node_id'])) }}" class="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 text-xs gn-btn-secondary inline-flex items-center" title="Reset pencarian dan urutan">
                     Reset
                 </a>
                 @endif
             </form>
         </div>
 
-        <!-- Table View -->
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-                <thead class="bg-slate-50/80 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider font-semibold border-b border-slate-200/80 dark:border-slate-800">
+        <div class="md:hidden divide-y" style="border-color: var(--gn-line);">
+            @forelse($odpList as $odp)
+                @php
+                    $rawLat = trim(trim((string)$odp->latitude), '"\'');
+                    $rawLng = trim(trim((string)$odp->longitude), '"\'');
+                    $cleanLat = filter_var(rtrim($rawLat, ','), FILTER_VALIDATE_FLOAT);
+                    $cleanLng = filter_var(rtrim($rawLng, ','), FILTER_VALIDATE_FLOAT);
+                @endphp
+                <div class="p-4 space-y-3">
+                    <div class="flex items-start gap-3">
+                        @if($odp->photo_url)
+                            <button type="button" aria-label="Lihat foto {{ $odp->code_odp }}" class="w-12 h-12 rounded-lg overflow-hidden border gn-border-control shrink-0" data-url="{{ $odp->photo_url }}" data-code="{{ $odp->code_odp }}" onclick="openLightbox(this.dataset.url, this.dataset.code)">
+                                <img src="{{ $odp->photo_url }}" alt="Foto {{ $odp->code_odp }}" width="48" height="48" class="w-full h-full object-cover">
+                            </button>
+                        @else
+                            <button type="button" aria-label="Unggah foto {{ $odp->code_odp }}" class="w-12 h-12 rounded-lg gn-btn-secondary flex flex-col items-center justify-center text-[10px] shrink-0" data-id="{{ $odp->id }}" data-code="{{ $odp->code_odp }}" onclick="openUploadPhotoModal(this.dataset.id, this.dataset.code)">
+                                <i class="fa-solid fa-camera text-xs" aria-hidden="true"></i>
+                                <span>Foto</span>
+                            </button>
+                        @endif
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold font-mono text-sm truncate">{{ $odp->code_odp }}</span>
+                                @if($odp->status === 'active')
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-close shrink-0">Tersedia</span>
+                                @elseif($odp->status === 'full')
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-process shrink-0">Penuh</span>
+                                @elseif($odp->status === 'maintenance')
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-pending shrink-0">Maintenance</span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-danger shrink-0">Gangguan</span>
+                                @endif
+                            </div>
+                            @if($odp->name)
+                                <div class="text-xs gn-muted">{{ $odp->name }}</div>
+                            @endif
+                            @if($odp->address)
+                                <div class="text-[11px] gn-muted mt-0.5">{{ $odp->address }}</div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs font-semibold tabular-nums">
+                            <span>{{ $odp->used_ports }}/{{ $odp->total_ports }} Port</span>
+                            <span>{{ $odp->occupancy_percentage }}%</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full overflow-hidden gn-surface-alt">
+                            <div class="odp-progress-bar h-full rounded-full {{ $odp->occupancy_percentage >= 100 ? 'gn-fill-orange' : 'gn-fill-navy' }}" data-percent="{{ min(100, (int)$odp->occupancy_percentage) }}"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button type="button" data-id="{{ $odp->id }}" data-code="{{ $odp->code_odp }}" onclick="openOdpPortsModal(this.dataset.id, this.dataset.code)" class="min-h-[40px] px-3 py-1.5 text-xs gn-btn-primary inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-plug text-xs" aria-hidden="true"></i>
+                            <span>Port ({{ $odp->customers_count }})</span>
+                        </button>
+                        @if($cleanLat !== false && $cleanLng !== false && ($cleanLat != 0 || $cleanLng != 0))
+                        <button type="button" data-lat="{{ $cleanLat }}" data-lng="{{ $cleanLng }}" data-code="{{ $odp->code_odp }}" onclick="flyToOdpCoordinates(this.dataset.lat, this.dataset.lng, this.dataset.code)" class="min-h-[40px] px-3 py-1.5 text-xs gn-btn-secondary inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-location-crosshairs text-xs" aria-hidden="true"></i>
+                            <span>Peta</span>
+                        </button>
+                        @endif
+                        @if(in_array($user->role, ['admin', 'operator']))
+                        <button type="button" data-odp="{{ base64_encode(json_encode($odp)) }}" onclick="openEditOdpModal(this)" class="min-h-[40px] px-3 py-1.5 text-xs gn-btn-secondary">
+                            Edit
+                        </button>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="p-6 text-center text-xs gn-muted">
+                    Belum ada data ODP yang tersimpan.
+                </div>
+            @endforelse
+        </div>
+
+        <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="gn-surface-alt border-b text-[11px] font-semibold gn-muted" style="border-color: var(--gn-line);">
                     <tr>
                         <th class="px-4 py-3 text-center w-12">No</th>
                         <th class="px-4 py-3">Foto</th>
@@ -275,21 +310,19 @@
                                 <a href="{{ route('odp.index', array_merge(request()->query(), [
                                     'sort_by' => 'name',
                                     'sort_dir' => ($sortBy === 'name' && $sortDir === 'asc') ? 'desc' : 'asc'
-                                ])) }}" class="inline-flex items-center gap-1 font-bold transition-colors {{ $sortBy === 'name' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}" title="Urutkan berdasarkan Nama ODP (Klik untuk toggle Ascending / Descending)">
+                                ])) }}" class="inline-flex items-center gap-1 font-bold hover:underline {{ $sortBy === 'name' ? 'gn-text-navy' : '' }}" title="Urutkan berdasarkan Nama ODP">
                                     <span>Nama & Kode ODP</span>
                                     @if($sortBy === 'name')
-                                        <i class="fa-solid fa-arrow-{{ $sortDir === 'asc' ? 'up-a-z' : 'down-z-a' }} text-xs text-emerald-600 dark:text-emerald-400"></i>
-                                    @elseif($sortBy === 'code_odp')
-                                        <i class="fa-solid fa-arrow-{{ $sortDir === 'asc' ? 'up-1-9' : 'down-9-1' }} text-xs text-sky-600 dark:text-sky-400" title="Sedang diurutkan berdasarkan Kode ODP"></i>
+                                        <i class="fa-solid fa-arrow-{{ $sortDir === 'asc' ? 'up-a-z' : 'down-z-a' }} text-xs" aria-hidden="true"></i>
                                     @else
-                                        <i class="fa-solid fa-sort text-[10px] text-slate-400 opacity-60"></i>
+                                        <i class="fa-solid fa-sort text-[10px] opacity-60" aria-hidden="true"></i>
                                     @endif
                                 </a>
                                 <a href="{{ route('odp.index', array_merge(request()->query(), [
                                     'sort_by' => 'code_odp',
                                     'sort_dir' => ($sortBy === 'code_odp' && $sortDir === 'asc') ? 'desc' : 'asc'
-                                ])) }}" class="px-1.5 py-0.5 rounded text-[9px] font-mono border transition-all {{ $sortBy === 'code_odp' ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800' : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 hover:border-slate-300' }}" title="Sort Kode ODP ({{ $sortBy === 'code_odp' ? strtoupper($sortDir) : 'A-Z' }})">
-                                    Kode {{ $sortBy === 'code_odp' ? ($sortDir === 'asc' ? '↑' : '↓') : '↕' }}
+                                ])) }}" class="px-1.5 py-0.5 rounded text-[10px] font-mono border {{ $sortBy === 'code_odp' ? 'gn-option-active gn-border-navy' : 'gn-border-control' }}" title="Urutkan Kode ODP">
+                                    Kode {{ $sortBy === 'code_odp' ? strtoupper($sortDir) : '' }}
                                 </a>
                             </div>
                         </th>
@@ -303,37 +336,34 @@
                         <th class="px-4 py-3 text-center">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200/80 dark:divide-slate-800">
+                <tbody class="divide-y" style="border-color: var(--gn-line);">
                     @forelse($odpList as $index => $odp)
-                    <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/50 transition-colors">
-                        <td class="px-4 py-3 text-center font-mono text-slate-400 text-[11px]">
+                    <tr class="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
+                        <td class="px-4 py-3 text-center font-mono gn-muted text-[11px] tabular-nums">
                             {{ $odpList->firstItem() + $index }}
                         </td>
                         <td class="px-4 py-3">
                             @if($odp->photo_url)
-                                <div class="relative group cursor-pointer w-11 h-11 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shadow-sm" onclick="openLightbox('{{ $odp->photo_url }}', '{{ $odp->code_odp }}')">
-                                    <img src="{{ $odp->photo_url }}" alt="{{ $odp->code_odp }}" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
-                                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs transition-opacity">
-                                        <i class="fa-solid fa-expand"></i>
-                                    </div>
-                                </div>
+                                <button type="button" aria-label="Lihat foto {{ $odp->code_odp }}" class="relative group w-11 h-11 rounded-lg overflow-hidden border gn-border-control block" data-url="{{ $odp->photo_url }}" data-code="{{ $odp->code_odp }}" onclick="openLightbox(this.dataset.url, this.dataset.code)">
+                                    <img src="{{ $odp->photo_url }}" alt="Foto {{ $odp->code_odp }}" width="44" height="44" class="w-full h-full object-cover">
+                                </button>
                             @else
-                                <div class="w-11 h-11 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 flex flex-col items-center justify-center text-slate-400 text-[10px] cursor-pointer hover:bg-slate-200/60 transition-colors" onclick="openUploadPhotoModal('{{ $odp->id }}', '{{ $odp->code_odp }}')" title="Klik untuk upload foto ODP">
-                                    <i class="fa-solid fa-camera mb-0.5 text-xs"></i>
+                                <button type="button" aria-label="Unggah foto {{ $odp->code_odp }}" class="w-11 h-11 rounded-lg gn-btn-secondary flex flex-col items-center justify-center text-[10px]" data-id="{{ $odp->id }}" data-code="{{ $odp->code_odp }}" onclick="openUploadPhotoModal(this.dataset.id, this.dataset.code)">
+                                    <i class="fa-solid fa-camera text-xs" aria-hidden="true"></i>
                                     <span>Foto</span>
-                                </div>
+                                </button>
                             @endif
                         </td>
                         <td class="px-4 py-3">
-                            <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                <i class="fa-solid fa-network-wired text-emerald-600 dark:text-emerald-400 text-xs"></i>
-                                <span>{{ $odp->code_odp }}</span>
+                            <div class="font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-network-wired text-xs" style="color: var(--gn-navy-ink);" aria-hidden="true"></i>
+                                <span class="font-mono">{{ $odp->code_odp }}</span>
                             </div>
                             @if($odp->name)
-                                <div class="text-[11px] text-slate-500 dark:text-slate-400">{{ $odp->name }}</div>
+                                <div class="text-[11px] gn-muted">{{ $odp->name }}</div>
                             @endif
                             @if($odp->address)
-                                <div class="text-[10px] text-slate-400 truncate max-w-xs"><i class="fa-solid fa-location-dot text-[9px] mr-1"></i>{{ $odp->address }}</div>
+                                <div class="text-[11px] gn-muted truncate max-w-xs">{{ $odp->address }}</div>
                             @endif
                         </td>
                         @if($user->role !== 'technician')
@@ -341,54 +371,46 @@
                             @if(!empty($odp->connected_billing_nodes) && count($odp->connected_billing_nodes) > 0)
                                 <div class="flex flex-wrap gap-1 max-w-xs">
                                     @foreach($odp->connected_billing_nodes as $bNode)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700" title="{{ $bNode->name }}">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold gn-surface-alt border" style="border-color: var(--gn-line);" title="{{ $bNode->name }}">
                                             [{{ $bNode->tenant_code }}] {{ \Illuminate\Support\Str::limit($bNode->name, 18) }}
                                         </span>
                                     @endforeach
                                 </div>
                             @else
-                                <span class="text-slate-400 text-[11px]">-</span>
+                                <span class="gn-muted text-[11px]">-</span>
                             @endif
                         </td>
                         @endif
 
                         <td class="px-4 py-3">
                             <div class="w-36">
-                                <div class="flex items-center justify-between text-[11px] mb-1 font-semibold">
+                                <div class="flex items-center justify-between text-[11px] mb-1 font-semibold tabular-nums">
                                     <span>{{ $odp->used_ports }}/{{ $odp->total_ports }} Port</span>
-                                    <span class="{{ $odp->occupancy_percentage >= 100 ? 'text-amber-600' : 'text-slate-500' }}">{{ $odp->occupancy_percentage }}%</span>
+                                    <span class="{{ $odp->occupancy_percentage >= 100 ? 'font-bold gn-text-orange' : 'gn-muted' }}">{{ $odp->occupancy_percentage }}%</span>
                                 </div>
-                                <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                                    <div class="odp-progress-bar h-full rounded-full {{ $odp->occupancy_percentage >= 100 ? 'bg-amber-500' : ($odp->occupancy_percentage > 70 ? 'bg-teal-500' : 'bg-emerald-500') }}" data-percent="{{ min(100, (int)$odp->occupancy_percentage) }}"></div>
+                                <div class="w-full h-2 rounded-full overflow-hidden gn-surface-alt">
+                                    <div class="odp-progress-bar h-full rounded-full {{ $odp->occupancy_percentage >= 100 ? 'gn-fill-orange' : 'gn-fill-navy' }}" data-percent="{{ min(100, (int)$odp->occupancy_percentage) }}"></div>
                                 </div>
                             </div>
                         </td>
-                        <td class="px-4 py-3 text-center">
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
                             @if($odp->status === 'active')
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40">
-                                    Tersedia
-                                </span>
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-close">Tersedia</span>
                             @elseif($odp->status === 'full')
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40">
-                                    Penuh
-                                </span>
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-process">Penuh</span>
                             @elseif($odp->status === 'maintenance')
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/40">
-                                    Maintenance
-                                </span>
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-pending">Maintenance</span>
                             @else
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40">
-                                    Gangguan
-                                </span>
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-danger">Gangguan</span>
                             @endif
                         </td>
                         <td class="px-4 py-3 font-medium">
-                            <button type="button" onclick="openOdpPortsModal('{{ $odp->id }}', '{{ $odp->code_odp }}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/40 text-slate-700 hover:text-indigo-700 dark:text-slate-300 dark:hover:text-indigo-300 text-[11px] font-semibold transition-all border border-transparent hover:border-indigo-300 dark:hover:border-indigo-800 cursor-pointer" title="Kelola Pelanggan & Port ODP">
-                                <i class="fa-solid fa-users text-emerald-500 text-[10px]"></i>
+                            <button type="button" data-id="{{ $odp->id }}" data-code="{{ $odp->code_odp }}" onclick="openOdpPortsModal(this.dataset.id, this.dataset.code)" class="min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] gn-btn-secondary tabular-nums" title="Kelola Pelanggan & Port ODP">
+                                <i class="fa-solid fa-users text-[10px]" style="color: var(--gn-navy-ink);" aria-hidden="true"></i>
                                 <span>{{ $odp->customers_count }} Pelanggan</span>
                             </button>
                         </td>
-                        <td class="px-4 py-3 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                        <td class="px-4 py-3 font-mono text-[11px] gn-muted">
                             @php
                                 $rawLat = trim(trim((string)$odp->latitude), '"\'');
                                 $rawLng = trim(trim((string)$odp->longitude), '"\'');
@@ -398,54 +420,49 @@
                             @if($cleanLat !== false && $cleanLng !== false && ($cleanLat != 0 || $cleanLng != 0))
                                 <div class="flex items-center gap-1.5">
                                     <span>{{ round($cleanLat, 5) }}, {{ round($cleanLng, 5) }}</span>
-                                    <a href="https://www.google.com/maps?q={{ $cleanLat }},{{ $cleanLng }}" target="_blank" rel="noopener noreferrer" class="text-emerald-600 hover:text-emerald-500 text-xs" title="Buka di Google Maps">
-                                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                    <a href="https://www.google.com/maps?q={{ $cleanLat }},{{ $cleanLng }}" target="_blank" rel="noopener noreferrer" class="text-xs hover:underline" style="color: var(--gn-navy-ink);" aria-label="Buka koordinat {{ $odp->code_odp }} di Google Maps" title="Buka di Google Maps">
+                                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
                                     </a>
                                 </div>
                             @elseif(!empty($odp->latitude) && !empty($odp->longitude) && $odp->latitude !== '0' && $odp->longitude !== '0')
                                 <div class="flex items-center gap-1.5">
                                     <span class="truncate max-w-[130px]" title="{{ $odp->latitude }}, {{ $odp->longitude }}">{{ $odp->latitude }}, {{ $odp->longitude }}</span>
-                                    <a href="https://www.google.com/maps?q={{ urlencode($odp->latitude . ',' . $odp->longitude) }}" target="_blank" rel="noopener noreferrer" class="text-emerald-600 hover:text-emerald-500 text-xs" title="Buka di Google Maps">
-                                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                    <a href="https://www.google.com/maps?q={{ urlencode($odp->latitude . ',' . $odp->longitude) }}" target="_blank" rel="noopener noreferrer" class="text-xs hover:underline" style="color: var(--gn-navy-ink);" aria-label="Buka koordinat {{ $odp->code_odp }} di Google Maps" title="Buka di Google Maps">
+                                        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
                                     </a>
                                 </div>
                             @else
-                                <span class="text-rose-400 text-[11px] font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Belum ada</span>
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-danger">Belum ada</span>
                             @endif
                         </td>
                         <td class="px-4 py-3 text-center">
                             <div class="flex items-center justify-center gap-1.5">
-                                <!-- Daftar Port & Pelanggan Terpasang -->
-                                <button type="button" onclick="openOdpPortsModal('{{ $odp->id }}', '{{ $odp->code_odp }}')" class="w-7 h-7 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/50 dark:text-indigo-400 flex items-center justify-center transition-colors" title="Daftar Pelanggan Terpasang di Port">
-                                    <i class="fa-solid fa-plug text-xs"></i>
+                                <button type="button" data-id="{{ $odp->id }}" data-code="{{ $odp->code_odp }}" onclick="openOdpPortsModal(this.dataset.id, this.dataset.code)" aria-label="Kelola port {{ $odp->code_odp }}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-secondary flex items-center justify-center" title="Daftar Pelanggan Terpasang di Port">
+                                    <i class="fa-solid fa-plug text-xs gn-text-navy" aria-hidden="true"></i>
                                 </button>
 
-                                <!-- Fly to map button -->
                                 @if($cleanLat !== false && $cleanLng !== false && ($cleanLat != 0 || $cleanLng != 0))
-                                <button type="button" onclick="flyToOdpCoordinates('{{ $cleanLat }}', '{{ $cleanLng }}', '{{ $odp->code_odp }}')" class="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-400 flex items-center justify-center transition-colors" title="Lihat di Peta">
-                                    <i class="fa-solid fa-location-crosshairs text-xs"></i>
+                                <button type="button" data-lat="{{ $cleanLat }}" data-lng="{{ $cleanLng }}" data-code="{{ $odp->code_odp }}" onclick="flyToOdpCoordinates(this.dataset.lat, this.dataset.lng, this.dataset.code)" aria-label="Lihat {{ $odp->code_odp }} di peta" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-secondary flex items-center justify-center" title="Lihat di Peta">
+                                    <i class="fa-solid fa-location-crosshairs text-xs gn-text-navy" aria-hidden="true"></i>
                                 </button>
                                 @endif
 
-                                <!-- Upload / Change Photo -->
-                                <button type="button" onclick="openUploadPhotoModal('{{ $odp->id }}', '{{ $odp->code_odp }}')" class="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 dark:text-sky-400 flex items-center justify-center transition-colors" title="Unggah / Ganti Foto ODP">
-                                    <i class="fa-solid fa-camera text-xs"></i>
+                                <button type="button" data-id="{{ $odp->id }}" data-code="{{ $odp->code_odp }}" onclick="openUploadPhotoModal(this.dataset.id, this.dataset.code)" aria-label="Unggah foto {{ $odp->code_odp }}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-secondary flex items-center justify-center" title="Unggah / Ganti Foto ODP">
+                                    <i class="fa-solid fa-camera text-xs gn-text-navy" aria-hidden="true"></i>
                                 </button>
 
                                 @if(in_array($user->role, ['admin', 'operator']))
-                                <!-- Edit ODP -->
-                                <button type="button" data-odp="{{ base64_encode(json_encode($odp)) }}" onclick="openEditOdpModal(this)" class="w-7 h-7 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 dark:text-amber-400 flex items-center justify-center transition-colors" title="Edit Data ODP">
-                                    <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                <button type="button" data-odp="{{ base64_encode(json_encode($odp)) }}" onclick="openEditOdpModal(this)" aria-label="Edit {{ $odp->code_odp }}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-secondary flex items-center justify-center" title="Edit Data ODP">
+                                    <i class="fa-solid fa-pen-to-square text-xs gn-text-orange" aria-hidden="true"></i>
                                 </button>
                                 @endif
 
                                 @if($user->role === 'admin')
-                                <!-- Delete ODP -->
                                 <form action="{{ route('odp.destroy', $odp->id) }}" method="POST" id="deleteOdpForm-{{ $odp->id }}" class="inline">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="button" onclick="confirmDeleteOdp('{{ $odp->id }}', '{{ addslashes($odp->code_odp) }}')" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 dark:text-rose-400 flex items-center justify-center transition-colors" title="Hapus ODP">
-                                        <i class="fa-solid fa-trash text-xs"></i>
+                                    <button type="button" data-id="{{ $odp->id }}" data-code="{{ $odp->code_odp }}" onclick="confirmDeleteOdp(this.dataset.id, this.dataset.code)" aria-label="Hapus {{ $odp->code_odp }}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-danger flex items-center justify-center" title="Hapus ODP">
+                                        <i class="fa-solid fa-trash text-xs" aria-hidden="true"></i>
                                     </button>
                                 </form>
                                 @endif
@@ -454,9 +471,8 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="{{ $user->role !== 'technician' ? '9' : '8' }}" class="px-4 py-8 text-center text-slate-400 dark:text-slate-500">
-                            <i class="fa-solid fa-network-wired text-3xl mb-2 block opacity-40"></i>
-                            <span>Belum ada data ODP yang tersimpan. Klik tombol <strong>Tambah ODP</strong> untuk menambahkan data.</span>
+                        <td colspan="{{ $user->role !== 'technician' ? '9' : '8' }}" class="px-4 py-8 text-center gn-muted">
+                            Belum ada data ODP yang tersimpan. Klik tombol <strong>Tambah ODP</strong> untuk menambahkan data.
                         </td>
                     </tr>
                     @endforelse
@@ -470,67 +486,68 @@
         </div>
 
         @if($odpList->hasPages())
-        <div class="p-4 border-t border-slate-200/80 dark:border-slate-800">
+        <div class="p-4 border-t" style="border-color: var(--gn-line);">
             {{ $odpList->links() }}
         </div>
         @endif
     </div>
 </div>
 
-{{-- MODAL 1: Tambah ODP Baru --}}
 @if(in_array($user->role, ['admin', 'operator']))
-<div id="addOdpModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative my-8">
-        <div class="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800">
-            <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
-                <i class="fa-solid fa-plus-circle text-emerald-600"></i>
-                <span>Tambah Data ODP Baru</span>
-            </h3>
-            <button type="button" onclick="closeAddOdpModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
-                <i class="fa-solid fa-xmark"></i>
+<div id="addOdpModal" role="dialog" aria-modal="true" aria-labelledby="addOdpModalTitle" onclick="if(event.target === this) closeAddOdpModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+    <div class="gn-surface max-w-xl w-full p-5 sm:p-6 shadow-2xl relative my-8">
+        <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--gn-line);">
+            <h2 id="addOdpModalTitle" class="font-bold text-base">Tambah Data ODP Baru</h2>
+            <button type="button" onclick="closeAddOdpModal()" aria-label="Tutup modal tambah ODP" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
         </div>
 
         <form action="{{ route('odp.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4 mt-4">
             @csrf
-            
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Kode ODP *</label>
-                    <input type="text" name="code_odp" required placeholder="Contoh: ODP-TNG-W6-01" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500">
+                    <label for="addCodeOdp" class="block text-xs font-semibold mb-1">Kode ODP *</label>
+                    <input type="text" id="addCodeOdp" name="code_odp" required placeholder="Contoh: ODP-TNG-W6-01" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Nama / Deskripsi ODP</label>
-                    <input type="text" name="name" placeholder="Contoh: ODP Depan Masjid Nurul Huda" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <label for="addNameOdp" class="block text-xs font-semibold mb-1">Nama / Deskripsi ODP</label>
+                    <input type="text" id="addNameOdp" name="name" placeholder="Contoh: ODP Depan Masjid Nurul Huda" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                 </div>
             </div>
 
-            <!-- Koordinat dengan fitur pilih titik di peta -->
             <div>
                 <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Koordinat GPS *</label>
-                    <button type="button" onclick="startPickingCoordinatesOnMap('add')" class="text-xs font-semibold text-emerald-600 hover:text-emerald-500 flex items-center gap-1">
-                        <i class="fa-solid fa-map-pin"></i> Klik Titik di Peta
+                    <span class="block text-xs font-semibold">Koordinat GPS *</span>
+                    <button type="button" onclick="startPickingCoordinatesOnMap('add')" class="text-xs font-semibold hover:underline flex items-center gap-1" style="color: var(--gn-navy-ink);">
+                        <i class="fa-solid fa-map-pin" aria-hidden="true"></i> Klik Titik di Peta
                     </button>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <input type="text" name="latitude" id="addOdpLat" required placeholder="Latitude (contoh: -6.123456)" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
-                    <input type="text" name="longitude" id="addOdpLng" required placeholder="Longitude (contoh: 106.123456)" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <div>
+                        <label for="addOdpLat" class="sr-only">Latitude ODP</label>
+                        <input type="text" name="latitude" id="addOdpLat" required placeholder="Latitude (-6.123456)" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs font-mono">
+                    </div>
+                    <div>
+                        <label for="addOdpLng" class="sr-only">Longitude ODP</label>
+                        <input type="text" name="longitude" id="addOdpLng" required placeholder="Longitude (106.123456)" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs font-mono">
+                    </div>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Kapasitas Port *</label>
-                    <input type="number" name="total_ports" value="16" min="1" max="256" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <label for="addTotalPorts" class="block text-xs font-semibold mb-1">Kapasitas Port *</label>
+                    <input type="number" id="addTotalPorts" name="total_ports" value="16" min="1" max="256" required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Port Terpakai</label>
-                    <input type="number" name="used_ports" value="0" min="0" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <label for="addUsedPorts" class="block text-xs font-semibold mb-1">Port Terpakai</label>
+                    <input type="number" id="addUsedPorts" name="used_ports" value="0" min="0" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Status ODP *</label>
-                    <select name="status" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <label for="addStatusOdp" class="block text-xs font-semibold mb-1">Status ODP *</label>
+                    <select id="addStatusOdp" name="status" data-no-searchable required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                         <option value="active">Tersedia (Active)</option>
                         <option value="full">Penuh (Full)</option>
                         <option value="maintenance">Maintenance</option>
@@ -539,96 +556,100 @@
                 </div>
             </div>
 
-            <!-- Upload Foto ODP -->
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Foto Fisik ODP (Maks 5MB)</label>
-                <div class="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-4 text-center hover:border-emerald-500 transition-colors">
+                <span class="block text-xs font-semibold mb-1">Foto Fisik ODP (Maks 5MB)</span>
+                <div class="border-2 border-dashed rounded-xl p-4 text-center" style="border-color: var(--gn-control-border);">
                     <input type="file" name="photo" id="addOdpPhotoInput" accept="image/jpeg,image/png,image/jpg,image/webp" onchange="previewOdpImage(this, 'addPhotoPreview')" class="hidden">
                     <label for="addOdpPhotoInput" class="cursor-pointer flex flex-col items-center justify-center">
-                        <i class="fa-solid fa-cloud-arrow-up text-2xl text-slate-400 mb-1"></i>
-                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Pilih Berkas Foto atau Tarik ke Sini</span>
-                        <span class="text-[10px] text-slate-400 mt-0.5">Mendukung format JPG, PNG, WEBP hingga 5MB</span>
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl gn-muted mb-1" aria-hidden="true"></i>
+                        <span class="text-xs font-semibold">Pilih Berkas Foto</span>
+                        <span class="text-[11px] gn-muted mt-0.5">Format JPG, PNG, WEBP hingga 5MB</span>
                     </label>
-                    <div id="addPhotoPreview" class="hidden mt-3 max-h-40 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                    <div id="addPhotoPreview" class="hidden mt-3 max-h-40 overflow-hidden rounded-xl border" style="border-color: var(--gn-line);">
                         <img src="" alt="Preview Foto" class="w-full h-auto object-cover max-h-40">
                     </div>
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Alamat / Patokan Tiang</label>
-                <textarea name="address" rows="2" placeholder="Contoh: Jl. Ki Hajar Dewantara No. 12, Tiang Telkom sebelah pohon beringin" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"></textarea>
+                <label for="addAddressOdp" class="block text-xs font-semibold mb-1">Alamat / Patokan Tiang</label>
+                <textarea id="addAddressOdp" name="address" rows="2" placeholder="Contoh: Jl. Ki Hajar Dewantara No. 12, tiang sebelah pohon beringin" class="w-full px-3 py-2 gn-input text-xs"></textarea>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Catatan Teknis / Redaman</label>
-                <input type="text" name="notes" placeholder="Contoh: Redaman -19.5 dBm, Splitter 1:8" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                <label for="addNotesOdp" class="block text-xs font-semibold mb-1">Catatan Teknis / Redaman</label>
+                <input type="text" id="addNotesOdp" name="notes" placeholder="Contoh: Redaman -19.5 dBm, Splitter 1:8" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
             </div>
 
-            <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200/80 dark:border-slate-800">
-                <button type="button" onclick="closeAddOdpModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium">
+            <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-4 border-t" style="border-color: var(--gn-line);">
+                <button type="button" onclick="closeAddOdpModal()" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                     Batal
                 </button>
-                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-sm shadow-emerald-600/20 flex items-center gap-1.5">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan ODP ke MariaDB
+                <button type="submit" class="min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary inline-flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                    <span>Simpan ODP</span>
                 </button>
             </div>
         </form>
     </div>
 </div>
 
-{{-- MODAL 2: Edit Data ODP --}}
-<div id="editOdpModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative my-8">
-        <div class="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800">
-            <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
-                <i class="fa-solid fa-pen-to-square text-amber-500"></i>
-                <span>Edit Data ODP: <span id="editModalCodeHeader" class="font-mono text-emerald-600"></span></span>
-            </h3>
-            <button type="button" onclick="closeEditOdpModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
-                <i class="fa-solid fa-xmark"></i>
+<div id="editOdpModal" role="dialog" aria-modal="true" aria-labelledby="editOdpModalTitle" onclick="if(event.target === this) closeEditOdpModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+    <div class="gn-surface max-w-xl w-full p-5 sm:p-6 shadow-2xl relative my-8">
+        <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--gn-line);">
+            <h2 id="editOdpModalTitle" class="font-bold text-base">
+                Edit Data ODP: <span id="editModalCodeHeader" class="font-mono" style="color: var(--gn-navy-ink);"></span>
+            </h2>
+            <button type="button" onclick="closeEditOdpModal()" aria-label="Tutup modal edit ODP" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
         </div>
 
         <form id="editOdpForm" method="POST" enctype="multipart/form-data" class="space-y-4 mt-4">
             @csrf
-            
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Kode ODP *</label>
-                    <input type="text" name="code_odp" id="editCodeOdp" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500">
+                    <label for="editCodeOdp" class="block text-xs font-semibold mb-1">Kode ODP *</label>
+                    <input type="text" name="code_odp" id="editCodeOdp" required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Nama / Deskripsi ODP</label>
-                    <input type="text" name="name" id="editName" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <label for="editName" class="block text-xs font-semibold mb-1">Nama / Deskripsi ODP</label>
+                    <input type="text" name="name" id="editName" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                 </div>
             </div>
 
             <div>
                 <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Koordinat GPS *</label>
-                    <button type="button" onclick="startPickingCoordinatesOnMap('edit')" class="text-xs font-semibold text-emerald-600 hover:text-emerald-500 flex items-center gap-1">
-                        <i class="fa-solid fa-map-pin"></i> Klik Titik di Peta
+                    <span class="block text-xs font-semibold">Koordinat GPS *</span>
+                    <button type="button" onclick="startPickingCoordinatesOnMap('edit')" class="text-xs font-semibold hover:underline flex items-center gap-1" style="color: var(--gn-navy-ink);">
+                        <i class="fa-solid fa-map-pin" aria-hidden="true"></i> Klik Titik di Peta
                     </button>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <input type="text" name="latitude" id="editLatitude" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
-                    <input type="text" name="longitude" id="editLongitude" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <div>
+                        <label for="editLatitude" class="sr-only">Latitude ODP</label>
+                        <input type="text" name="latitude" id="editLatitude" required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs font-mono">
+                    </div>
+                    <div>
+                        <label for="editLongitude" class="sr-only">Longitude ODP</label>
+                        <input type="text" name="longitude" id="editLongitude" required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs font-mono">
+                    </div>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Kapasitas Port *</label>
-                    <input type="number" name="total_ports" id="editTotalPorts" min="1" max="256" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <label for="editTotalPorts" class="block text-xs font-semibold mb-1">Kapasitas Port *</label>
+                    <input type="number" name="total_ports" id="editTotalPorts" min="1" max="256" required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Port Terpakai</label>
-                    <input type="number" name="used_ports" id="editUsedPorts" min="0" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <label for="editUsedPorts" class="block text-xs font-semibold mb-1">Port Terpakai</label>
+                    <input type="number" name="used_ports" id="editUsedPorts" min="0" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Status ODP *</label>
-                    <select name="status" id="editStatus" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    <label for="editStatus" class="block text-xs font-semibold mb-1">Status ODP *</label>
+                    <select name="status" id="editStatus" data-no-searchable required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                         <option value="active">Tersedia (Active)</option>
                         <option value="full">Penuh (Full)</option>
                         <option value="maintenance">Maintenance</option>
@@ -637,37 +658,37 @@
                 </div>
             </div>
 
-            <!-- Ganti Foto ODP -->
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Perbarui Foto Fisik ODP</label>
-                <div class="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-4 text-center hover:border-emerald-500 transition-colors">
+                <span class="block text-xs font-semibold mb-1">Perbarui Foto Fisik ODP</span>
+                <div class="border-2 border-dashed rounded-xl p-4 text-center" style="border-color: var(--gn-control-border);">
                     <input type="file" name="photo" id="editOdpPhotoInput" accept="image/jpeg,image/png,image/jpg,image/webp" onchange="previewOdpImage(this, 'editPhotoPreview')" class="hidden">
                     <label for="editOdpPhotoInput" class="cursor-pointer flex flex-col items-center justify-center">
-                        <i class="fa-solid fa-cloud-arrow-up text-2xl text-slate-400 mb-1"></i>
-                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Pilih Berkas Foto Baru</span>
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl gn-muted mb-1" aria-hidden="true"></i>
+                        <span class="text-xs font-semibold">Pilih Berkas Foto Baru</span>
                     </label>
-                    <div id="editPhotoPreview" class="hidden mt-3 max-h-40 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                    <div id="editPhotoPreview" class="hidden mt-3 max-h-40 overflow-hidden rounded-xl border" style="border-color: var(--gn-line);">
                         <img src="" alt="Preview Foto" class="w-full h-auto object-cover max-h-40">
                     </div>
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Alamat / Patokan Tiang</label>
-                <textarea name="address" id="editAddress" rows="2" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"></textarea>
+                <label for="editAddress" class="block text-xs font-semibold mb-1">Alamat / Patokan Tiang</label>
+                <textarea name="address" id="editAddress" rows="2" class="w-full px-3 py-2 gn-input text-xs"></textarea>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Catatan Teknis / Redaman</label>
-                <input type="text" name="notes" id="editNotes" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                <label for="editNotes" class="block text-xs font-semibold mb-1">Catatan Teknis / Redaman</label>
+                <input type="text" name="notes" id="editNotes" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
             </div>
 
-            <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200/80 dark:border-slate-800">
-                <button type="button" onclick="closeEditOdpModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium">
+            <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-4 border-t" style="border-color: var(--gn-line);">
+                <button type="button" onclick="closeEditOdpModal()" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                     Batal
                 </button>
-                <button type="submit" class="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-600/20 flex items-center gap-1.5">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+                <button type="submit" class="min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary inline-flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+                    <span>Simpan Perubahan</span>
                 </button>
             </div>
         </form>
@@ -675,104 +696,93 @@
 </div>
 @endif
 
-{{-- MODAL 3: Upload Foto ODP Cepat (Akses Teknisi, Operator, Admin) --}}
-<div id="uploadPhotoModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
-        <div class="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800">
-            <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
-                <i class="fa-solid fa-camera text-sky-500"></i>
-                <span>Unggah Foto ODP: <span id="uploadPhotoCodeHeader" class="font-mono text-emerald-600"></span></span>
-            </h3>
-            <button type="button" onclick="closeUploadPhotoModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
-                <i class="fa-solid fa-xmark"></i>
+<div id="uploadPhotoModal" role="dialog" aria-modal="true" aria-labelledby="uploadPhotoModalTitle" onclick="if(event.target === this) closeUploadPhotoModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+    <div class="gn-surface max-w-md w-full p-5 sm:p-6 shadow-2xl relative">
+        <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--gn-line);">
+            <h2 id="uploadPhotoModalTitle" class="font-bold text-base">
+                Unggah Foto ODP: <span id="uploadPhotoCodeHeader" class="font-mono" style="color: var(--gn-navy-ink);"></span>
+            </h2>
+            <button type="button" onclick="closeUploadPhotoModal()" aria-label="Tutup modal unggah foto" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
         </div>
 
         <form id="uploadPhotoForm" method="POST" enctype="multipart/form-data" class="space-y-4 mt-4">
             @csrf
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Ambil Foto Fisik Kotak ODP</label>
-                <div class="border-2 border-dashed border-sky-300 dark:border-sky-800 rounded-2xl p-6 text-center hover:bg-sky-50/50 dark:hover:bg-sky-950/20 transition-all">
+                <span class="block text-xs font-semibold mb-2">Ambil Foto Fisik Kotak ODP</span>
+                <div class="border-2 border-dashed rounded-xl p-6 text-center" style="border-color: var(--gn-control-border);">
                     <input type="file" name="photo" id="quickPhotoInput" accept="image/*" capture="environment" required onchange="previewOdpImage(this, 'quickPhotoPreview')" class="hidden">
                     <label for="quickPhotoInput" class="cursor-pointer flex flex-col items-center justify-center">
-                        <div class="w-14 h-14 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 flex items-center justify-center text-2xl mb-2">
-                            <i class="fa-solid fa-camera-retro"></i>
+                        <div class="w-12 h-12 rounded-full flex items-center justify-center text-xl mb-2" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);">
+                            <i class="fa-solid fa-camera-retro" aria-hidden="true"></i>
                         </div>
-                        <span class="text-xs font-bold text-slate-800 dark:text-slate-200">Klik untuk Buka Kamera / Pilih Berkas</span>
-                        <span class="text-[10px] text-slate-400 mt-1">Format: JPG, PNG, WEBP (Maksimal 5MB)</span>
+                        <span class="text-xs font-bold">Klik untuk Buka Kamera atau Pilih Berkas</span>
+                        <span class="text-[11px] gn-muted mt-1">Format JPG, PNG, WEBP (Maksimal 5MB)</span>
                     </label>
-                    <div id="quickPhotoPreview" class="hidden mt-3 max-h-56 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                    <div id="quickPhotoPreview" class="hidden mt-3 max-h-56 overflow-hidden rounded-xl border" style="border-color: var(--gn-line);">
                         <img src="" alt="Preview Foto" class="w-full h-auto object-cover max-h-56">
                     </div>
                 </div>
             </div>
 
-            <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200/80 dark:border-slate-800">
-                <button type="button" onclick="closeUploadPhotoModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl text-xs font-medium">
+            <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t" style="border-color: var(--gn-line);">
+                <button type="button" onclick="closeUploadPhotoModal()" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                     Batal
                 </button>
-                <button type="submit" class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold shadow-sm shadow-sky-600/20 flex items-center gap-1.5">
-                    <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Foto ODP
+                <button type="submit" class="min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary inline-flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                    <span>Simpan Foto ODP</span>
                 </button>
             </div>
         </form>
     </div>
 </div>
 
-{{-- MODAL 4: Fullscreen Lightbox Foto ODP --}}
-<div id="odpLightboxModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" onclick="closeLightbox()">
-    <div class="relative max-w-4xl max-h-[90vh] flex flex-col items-center" onclick="event.stopPropagation()">
-        <button type="button" onclick="closeLightbox()" class="absolute -top-10 right-0 text-white hover:text-rose-400 text-xl font-bold transition-colors">
-            <i class="fa-solid fa-xmark"></i> Tutup
+<div id="odpLightboxModal" role="dialog" aria-modal="true" aria-label="Pratinjau foto ODP" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/85" onclick="closeLightbox()">
+    <div class="relative max-w-4xl max-h-[90dvh] flex flex-col items-center" onclick="event.stopPropagation()">
+        <button type="button" onclick="closeLightbox()" class="self-end mb-2 min-h-[40px] px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold">
+            Tutup
         </button>
-        <img id="lightboxImage" src="" alt="Foto ODP" class="max-w-full max-h-[80vh] rounded-2xl shadow-2xl object-contain border border-white/20">
+        <img id="lightboxImage" src="" alt="Foto ODP" class="max-w-full max-h-[78dvh] rounded-xl shadow-2xl object-contain border border-white/20">
         <div class="mt-3 text-center text-white">
             <div id="lightboxCaption" class="text-sm font-bold font-mono"></div>
-            <a id="lightboxDownloadBtn" href="" download class="inline-flex items-center gap-1 text-xs text-emerald-400 hover:underline mt-1">
-                <i class="fa-solid fa-download"></i> Unduh Foto Asli
+            <a id="lightboxDownloadBtn" href="" download class="inline-flex items-center gap-1.5 text-xs underline mt-1.5" style="color: var(--gn-orange);">
+                <i class="fa-solid fa-download" aria-hidden="true"></i> Unduh Foto Asli
             </a>
         </div>
     </div>
 </div>
 
-{{-- MODAL 5: Daftar Pelanggan yang Terpasang di ODP (Port Allocation Matrix) --}}
-<div id="odpPortsModal" data-can-edit="{{ in_array($user->role, ['admin', 'operator']) ? 'true' : 'false' }}" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full p-6 shadow-2xl relative my-8 max-h-[90vh] flex flex-col">
-        <!-- Header -->
-        <div class="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800 flex-shrink-0">
+<div id="odpPortsModal" role="dialog" aria-modal="true" aria-labelledby="odpPortsModalTitle" onclick="if(event.target === this) closeOdpPortsModal()" data-can-edit="{{ in_array($user->role, ['admin', 'operator']) ? 'true' : 'false' }}" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+    <div class="gn-surface max-w-3xl w-full p-5 sm:p-6 shadow-2xl relative my-8 max-h-[90dvh] flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b shrink-0" style="border-color: var(--gn-line);">
             <div>
-                <h3 class="font-bold text-slate-900 dark:text-white text-base sm:text-lg flex items-center gap-2">
-                    <i class="fa-solid fa-network-wired text-indigo-500"></i>
-                    <span>Daftar Pelanggan yang terpasang</span>
-                </h3>
-                <div class="flex items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
-                    <span id="portsModalOdpCode" class="font-bold font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/40"></span>
-                    <span id="portsModalBilling" class="font-semibold text-slate-600 dark:text-slate-300"></span>
-                    <span class="w-1 h-1 rounded-full bg-slate-400"></span>
-                    <span id="portsModalCapacity" class="font-semibold text-indigo-600 dark:text-indigo-400"></span>
+                <h2 id="odpPortsModalTitle" class="font-bold text-base sm:text-lg">Daftar Pelanggan Terpasang</h2>
+                <div class="flex items-center gap-2 mt-1 text-xs gn-muted flex-wrap">
+                    <span id="portsModalOdpCode" class="font-bold font-mono px-2 py-0.5 rounded-md" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);"></span>
+                    <span id="portsModalBilling" class="font-semibold"></span>
+                    <span id="portsModalCapacity" class="font-semibold tabular-nums" style="color: var(--gn-navy-ink);"></span>
                 </div>
             </div>
-            <button type="button" onclick="closeOdpPortsModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
-                <i class="fa-solid fa-xmark text-base"></i>
+            <button type="button" onclick="closeOdpPortsModal()" aria-label="Tutup modal daftar port" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
         </div>
 
-        <!-- Role Notice for Technician -->
-        <div id="portsModalRoleNotice" class="hidden mt-3 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2">
-            <i class="fa-solid fa-shield-halved text-amber-500"></i>
-            <span>Mode Baca (Teknisi): Anda hanya memiliki hak akses untuk melihat daftar port dan status pelanggan.</span>
+        <div id="portsModalRoleNotice" class="hidden mt-3 px-3 py-2 rounded-lg gn-status-process text-xs flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+            <span>Mode baca (Teknisi): Anda hanya dapat melihat daftar port dan status pelanggan.</span>
         </div>
 
-        <!-- Loading Spinner -->
-        <div id="portsModalLoading" class="py-12 text-center text-slate-400">
-            <i class="fa-solid fa-circle-notch fa-spin text-2xl text-indigo-500 mb-2"></i>
+        <div id="portsModalLoading" class="py-12 text-center gn-muted">
+            <i class="fa-solid fa-circle-notch fa-spin text-2xl mb-2" style="color: var(--gn-navy-ink);" aria-hidden="true"></i>
             <p class="text-xs">Memuat data port dan pelanggan...</p>
         </div>
 
-        <!-- Scrollable Table Container -->
-        <div id="portsModalContent" class="hidden mt-4 overflow-y-auto flex-1 border border-slate-200 dark:border-slate-800 rounded-xl">
+        <div id="portsModalContent" class="hidden mt-4 overflow-y-auto flex-1 border rounded-xl" style="border-color: var(--gn-line);">
             <table class="w-full text-left border-collapse text-xs">
-                <thead class="bg-slate-50 dark:bg-slate-800/80 sticky top-0 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+                <thead class="gn-surface-alt sticky top-0 border-b text-[11px] font-semibold gn-muted" style="border-color: var(--gn-line);">
                     <tr>
                         <th class="py-3 px-4 w-20 text-center">No Port</th>
                         <th class="py-3 px-4">Nama Pelanggan</th>
@@ -780,72 +790,65 @@
                         <th class="py-3 px-4 w-28 text-center">Aksi</th>
                     </tr>
                 </thead>
-                <tbody id="portsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                    <!-- Dynamic Rows populated by JS -->
+                <tbody id="portsTableBody" class="divide-y" style="border-color: var(--gn-line);">
                 </tbody>
             </table>
         </div>
 
-        <!-- Unassigned Customers Warning (if any) -->
-        <div id="unassignedCustomersSection" class="hidden mt-3 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 rounded-xl text-xs">
-            <div class="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 mb-1">
-                <i class="fa-solid fa-triangle-exclamation"></i>
+        <div id="unassignedCustomersSection" class="hidden mt-3 p-3 rounded-xl gn-status-process text-xs">
+            <div class="font-bold flex items-center gap-1.5 mb-1">
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                 <span>Pelanggan terhubung ke ODP ini tetapi belum memiliki nomor port:</span>
             </div>
             <div id="unassignedCustomersList" class="flex flex-wrap gap-1.5 mt-1.5"></div>
         </div>
 
-        <!-- Footer -->
-        <div class="flex items-center justify-between pt-4 mt-3 border-t border-slate-200/80 dark:border-slate-800 flex-shrink-0">
-            <div class="text-[11px] text-slate-400">
-                <i class="fa-solid fa-rotate mr-1"></i>Status pelanggan tersinkron otomatis dari Node Billing.
+        <div class="flex items-center justify-between pt-4 mt-3 border-t shrink-0" style="border-color: var(--gn-line);">
+            <div class="text-[11px] gn-muted">
+                Status pelanggan tersinkron otomatis dari Node Billing.
             </div>
-            <button type="button" onclick="closeOdpPortsModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold">
+            <button type="button" onclick="closeOdpPortsModal()" class="min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                 Tutup
             </button>
         </div>
     </div>
 </div>
 
-{{-- SUB-MODAL: Assign / Pasang Pelanggan ke Port --}}
-<div id="assignPortModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative my-8">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-slate-800">
-            <h3 class="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
-                <i class="fa-solid fa-plug text-emerald-600"></i>
-                <span>Pasang Pelanggan ke <span id="assignModalPortTitle" class="font-mono text-emerald-600">Port #</span></span>
-            </h3>
-            <button type="button" onclick="closeAssignPortModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
-                <i class="fa-solid fa-xmark"></i>
+<div id="assignPortModal" role="dialog" aria-modal="true" aria-labelledby="assignPortModalTitle" onclick="if(event.target === this) closeAssignPortModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+    <div class="gn-surface max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-8">
+        <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--gn-line);">
+            <h2 id="assignPortModalTitle" class="font-bold text-base">
+                Pasang Pelanggan ke <span id="assignModalPortTitle" class="font-mono" style="color: var(--gn-navy-ink);">Port #</span>
+            </h2>
+            <button type="button" onclick="closeAssignPortModal()" aria-label="Tutup modal pasang pelanggan" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
         </div>
 
         <div class="mt-4 space-y-3">
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">Cari Pelanggan di Server Billing Terkait</label>
+                <label for="assignSearchInput" class="block text-xs font-semibold mb-1">Cari Pelanggan di Server Billing Terkait</label>
                 <div class="relative">
-                    <input type="text" id="assignSearchInput" oninput="debounceSearchCustomers()" placeholder="Ketik nama, no layanan, atau telepon..." class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                    <input type="text" id="assignSearchInput" oninput="debounceSearchCustomers()" placeholder="Ketik nama, nomor layanan, atau telepon..." class="w-full pl-9 pr-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 gn-muted text-xs pointer-events-none" aria-hidden="true"></i>
                 </div>
             </div>
 
-            <!-- List Results -->
-            <div id="assignSearchResultsList" class="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-800/30">
-                <div class="p-4 text-center text-xs text-slate-400">
+            <div id="assignSearchResultsList" class="max-h-60 overflow-y-auto divide-y border rounded-xl gn-surface-alt" style="border-color: var(--gn-line);">
+                <div class="p-4 text-center text-xs gn-muted">
                     Memuat daftar pelanggan...
                 </div>
             </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-4 mt-3 border-t border-slate-200/80 dark:border-slate-800">
-            <button type="button" onclick="closeAssignPortModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold">
+        <div class="flex items-center justify-end gap-2 pt-4 mt-3 border-t" style="border-color: var(--gn-line);">
+            <button type="button" onclick="closeAssignPortModal()" class="min-h-[42px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                 Batal
             </button>
         </div>
     </div>
 </div>
 
-<!-- Raw ODP JSON Data for Leaflet -->
 <script type="application/json" id="odpsData">
     @json($markedOdps)
 </script>
@@ -855,22 +858,33 @@
 @endsection
 
 @push('scripts')
-<!-- Leaflet & MarkerCluster JS CDN -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 
 <script>
-const isTechnician = {{ $user->role === 'technician' ? 'true' : 'false' }};
+const odpMapEl = document.getElementById('odpMap');
+const isTechnician = odpMapEl?.dataset.isTechnician === 'true';
+const odpSyncUrl = odpMapEl?.dataset.syncUrl || '/maps/odp/sync';
+const activeBillingNodeId = odpMapEl?.dataset.billingNodeId || null;
 let odpMap = null;
 let odpMarkerClusterGroup = null;
 let odpOsmLayer = null;
 let odpSatelliteLayer = null;
 let currentOdpLayerType = 'osm';
 
-// Picking state
 let isPickingMode = false;
-let pickingTarget = 'add'; // 'add' or 'edit'
+let pickingTarget = 'add';
 let pickingTempMarker = null;
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
 
 document.addEventListener('DOMContentLoaded', function() {
     initOdpMap();
@@ -896,7 +910,7 @@ function initOdpMap() {
 
     odpSatelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 19,
-        attribution: '&copy; Esri &mdash; Satellite'
+        attribution: '&copy; Esri, Satellite'
     });
 
     odpMarkerClusterGroup = L.markerClusterGroup({
@@ -906,7 +920,6 @@ function initOdpMap() {
         zoomToBoundsOnClick: true
     });
 
-    // Parse ODP data
     const dataEl = document.getElementById('odpsData');
     const odps = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
 
@@ -925,7 +938,6 @@ function initOdpMap() {
 
         const statusClass = (odp.status || 'active').toLowerCase();
 
-        // Custom ODP pin with network-wired icon
         const pinIcon = L.divIcon({
             className: 'custom-div-icon',
             html: `<div class="custom-odp-pin ${statusClass}" style="width: 28px; height: 28px;"><i class="fa-solid fa-network-wired text-[11px]"></i></div>`,
@@ -935,13 +947,6 @@ function initOdpMap() {
         });
 
         const marker = L.marker([lat, lng], { icon: pinIcon });
-
-        function escapeHtml(str) {
-            if (!str) return '';
-            const div = document.createElement('div');
-            div.textContent = String(str);
-            return div.innerHTML;
-        }
 
         const safeCode = escapeHtml(odp.code_odp);
         const safeName = escapeHtml(odp.name || '-');
@@ -960,23 +965,27 @@ function initOdpMap() {
             tenantName = escapeHtml(bMap[odp.billing_node_id].name || bMap[odp.billing_node_id].tenant_code);
         }
 
+        const statusBadgeClass = odp.status === 'active'
+            ? 'gn-status-close'
+            : (odp.status === 'full'
+                ? 'gn-status-process'
+                : (odp.status === 'maintenance' ? 'gn-status-pending' : 'gn-status-danger'));
 
-        // Photo thumbnail or placeholder
         let photoMarkup = '';
         if (odp.photo_url) {
             photoMarkup = `
-                <div class="relative w-full h-32 rounded-xl overflow-hidden mb-2.5 bg-slate-900 cursor-pointer group" onclick="openLightbox('${odp.photo_url}', '${safeCode}')">
-                    <img src="${odp.photo_url}" alt="${safeCode}" class="w-full h-full object-cover group-hover:scale-105 transition-transform">
-                    <div class="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors flex items-center justify-center text-white text-xs font-bold gap-1.5 opacity-90">
-                        <i class="fa-solid fa-expand"></i> <span>Perbesar Foto</span>
-                    </div>
-                </div>
+                <button type="button" class="relative w-full h-32 rounded-xl overflow-hidden mb-2.5 bg-slate-900 group block" onclick="openLightbox('${odp.photo_url}', '${safeCode}')">
+                    <img src="${odp.photo_url}" alt="${safeCode}" class="w-full h-full object-cover">
+                    <span class="absolute inset-0 bg-black/35 group-hover:bg-black/20 transition-colors flex items-center justify-center text-white text-xs font-bold gap-1.5">
+                        <i class="fa-solid fa-expand" aria-hidden="true"></i> <span>Perbesar Foto</span>
+                    </span>
+                </button>
             `;
         } else {
             photoMarkup = `
-                <div class="w-full py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-between mb-2.5 text-xs text-slate-500">
-                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-camera"></i> Belum ada foto fisik</span>
-                    <button type="button" onclick="openUploadPhotoModal(${odp.id}, '${safeCode}')" class="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold">
+                <div class="w-full py-2.5 px-3 rounded-xl gn-surface-alt border border-dashed flex items-center justify-between mb-2.5 text-xs gn-muted" style="border-color: var(--gn-control-border);">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-camera" aria-hidden="true"></i> Belum ada foto fisik</span>
+                    <button type="button" onclick="openUploadPhotoModal(${odp.id}, '${safeCode}')" class="px-2.5 py-1 rounded-lg gn-btn-primary text-[10px]">
                         Upload
                     </button>
                 </div>
@@ -984,61 +993,55 @@ function initOdpMap() {
         }
 
         const popupContent = `
-            <div class="p-4 w-72 text-slate-800 dark:text-slate-100">
+            <div class="p-4 w-72">
                 ${photoMarkup}
                 <div class="flex items-start justify-between gap-2 mb-1.5">
                     <div>
-                        <div class="font-black text-sm font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                            <i class="fa-solid fa-network-wired text-xs"></i> ${safeCode}
+                        <div class="font-bold text-sm font-mono flex items-center gap-1" style="color: var(--gn-navy-ink);">
+                            <i class="fa-solid fa-network-wired text-xs" aria-hidden="true"></i> ${safeCode}
                         </div>
-                        <div class="text-[11px] font-semibold text-slate-700 dark:text-slate-300">${safeName}</div>
+                        <div class="text-[11px] font-semibold">${safeName}</div>
                     </div>
-                    <span class="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider ${
-                        odp.status === 'active' ? 'bg-emerald-100 text-emerald-800' :
-                        (odp.status === 'full' ? 'bg-amber-100 text-amber-800' : 
-                        (odp.status === 'maintenance' ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'))
-                    }">
-                        ${odp.status}
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${statusBadgeClass}">
+                        ${escapeHtml(odp.status)}
                     </span>
                 </div>
 
                 ${!isTechnician ? `
-                <div class="text-[10px] text-slate-400 mb-2">
-                    <i class="fa-solid fa-server mr-1"></i>Server: <strong class="text-slate-600 dark:text-slate-300">${tenantName}</strong>
+                <div class="text-[11px] gn-muted mb-2">
+                    Server: <strong style="color: var(--gn-ink);">${tenantName}</strong>
                 </div>
                 ` : ''}
 
-                <!-- Port Capacity Bar -->
-                <div class="bg-slate-50 dark:bg-slate-800/80 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 mb-2.5">
-                    <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+                <div class="gn-surface-alt p-2.5 rounded-xl border mb-2.5" style="border-color: var(--gn-line);">
+                    <div class="flex items-center justify-between text-[11px] font-semibold mb-1 tabular-nums">
                         <span>Okupansi Port: ${usedPorts}/${totalPorts}</span>
-                        <span class="${occupancy >= 100 ? 'text-amber-500' : 'text-emerald-500'}">${occupancy}%</span>
+                        <span>${occupancy}%</span>
                     </div>
-                    <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mb-1">
-                        <div class="h-full rounded-full ${occupancy >= 100 ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${occupancy}%"></div>
+                    <div class="w-full h-2 rounded-full overflow-hidden mb-1" style="background-color: var(--gn-line);">
+                        <div class="h-full rounded-full" style="width: ${occupancy}%; background-color: ${occupancy >= 100 ? 'var(--gn-orange)' : 'var(--gn-navy)'};"></div>
                     </div>
-                    <div class="flex items-center justify-between text-[9px] text-slate-400">
-                        <span>Tersedia: <strong class="text-emerald-600">${availablePorts} Port</strong></span>
-                        <span>Pelanggan: <strong class="text-indigo-600">${custCount} User</strong></span>
+                    <div class="flex items-center justify-between text-[10px] gn-muted tabular-nums">
+                        <span>Tersedia: <strong style="color: var(--gn-ink);">${availablePorts} Port</strong></span>
+                        <span>Pelanggan: <strong style="color: var(--gn-navy-ink);">${custCount}</strong></span>
                     </div>
                 </div>
 
-                <div class="text-[11px] text-slate-500 dark:text-slate-400 mb-2 truncate" title="${safeAddress}">
-                    <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${safeAddress}
+                <div class="text-[11px] gn-muted mb-2 truncate" title="${safeAddress}">
+                    ${safeAddress}
                 </div>
 
-                ${odp.notes ? `<div class="text-[10px] text-slate-400 italic mb-3"><i class="fa-solid fa-note-sticky mr-1"></i>${safeNotes}</div>` : ''}
+                ${odp.notes ? `<div class="text-[11px] gn-muted mb-3">${safeNotes}</div>` : ''}
 
-                <!-- Action Buttons -->
-                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <button type="button" onclick="openOdpPortsModal(${odp.id}, '${safeCode}')" class="col-span-2 px-2 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors">
-                        <i class="fa-solid fa-plug text-xs"></i> Kelola Port & Pelanggan (${custCount})
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t" style="border-color: var(--gn-line);">
+                    <button type="button" onclick="openOdpPortsModal(${odp.id}, '${safeCode}')" class="col-span-2 px-2.5 py-1.5 rounded-lg gn-btn-primary text-[11px] flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-plug text-xs" aria-hidden="true"></i> Kelola Port & Pelanggan (${custCount})
                     </button>
-                    <button type="button" onclick="openUploadPhotoModal(${odp.id}, '${safeCode}')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1">
-                        <i class="fa-solid fa-camera text-sky-500"></i> ${odp.photo_url ? 'Ganti Foto' : 'Upload Foto'}
+                    <button type="button" onclick="openUploadPhotoModal(${odp.id}, '${safeCode}')" class="px-2 py-1.5 rounded-lg gn-btn-secondary text-[11px] flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-camera" aria-hidden="true"></i> ${odp.photo_url ? 'Ganti Foto' : 'Upload Foto'}
                     </button>
-                    <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener noreferrer" class="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center justify-center gap-1">
-                        <i class="fa-solid fa-diamond-turn-right"></i> Rute GPS
+                    <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener noreferrer" class="popup-maps-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 border" style="border-color: var(--gn-control-border);">
+                        <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Rute GPS
                     </a>
                 </div>
             </div>
@@ -1054,7 +1057,6 @@ function initOdpMap() {
         odpMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
     }
 
-    // Map Click Listener for Coordinate Picking Mode
     odpMap.on('click', function(e) {
         if (!isPickingMode) return;
 
@@ -1085,7 +1087,9 @@ function centerOdpMapOnMarkers() {
 
 function locateUserPositionOdp() {
     if (!navigator.geolocation || !odpMap) {
-        alert('Geolocation tidak didukung pada browser Anda.');
+        if (typeof window.showToast === 'function') {
+            window.showToast('Geolokasi tidak didukung pada browser Anda.', 'error');
+        }
         return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -1095,45 +1099,50 @@ function locateUserPositionOdp() {
             odpMap.setView([lat, lng], 17);
             const userIcon = L.divIcon({
                 className: 'custom-div-icon',
-                html: `<div style="background-color: #0284c7; width: 22px; height: 22px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 12px rgba(2,132,199,0.8); display: flex; align-items: center; justify-content: center; color: white;"><i class="fa-solid fa-person-walking text-[10px]"></i></div>`,
+                html: `<div style="background-color: #1E2B7A; width: 22px; height: 22px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 12px rgba(30,43,122,0.7); display: flex; align-items: center; justify-content: center; color: white;"><i class="fa-solid fa-person-walking text-[10px]"></i></div>`,
                 iconSize: [22, 22],
                 iconAnchor: [11, 11]
             });
             L.marker([lat, lng], { icon: userIcon }).addTo(odpMap).bindPopup('<b>Lokasi Anda Saat Ini</b>').openPopup();
         },
-        err => alert('Gagal membaca lokasi GPS: ' + err.message),
+        err => {
+            if (typeof window.showToast === 'function') {
+                window.showToast('Gagal membaca lokasi GPS: ' + err.message, 'error');
+            }
+        },
         { enableHighAccuracy: true }
     );
 }
 
 function toggleOdpSatelliteLayer() {
     if (!odpMap) return;
+    const btn = document.getElementById('satelliteToggleBtnOdp');
     const btnText = document.getElementById('layerNameTextOdp');
     if (currentOdpLayerType === 'osm') {
         odpMap.removeLayer(odpOsmLayer);
         odpMap.addLayer(odpSatelliteLayer);
         currentOdpLayerType = 'satellite';
-        if (btnText) btnText.textContent = 'Jalan (OSM)';
+        if (btnText) btnText.textContent = 'Peta Jalan';
+        if (btn) btn.classList.add('btn-active');
     } else {
         odpMap.removeLayer(odpSatelliteLayer);
         odpMap.addLayer(odpOsmLayer);
         currentOdpLayerType = 'osm';
         if (btnText) btnText.textContent = 'Satelit';
+        if (btn) btn.classList.remove('btn-active');
     }
 }
 
 function flyToOdpCoordinates(lat, lng, code) {
     if (!odpMap) return;
     window.scrollTo({ top: document.getElementById('odpMap').offsetTop - 80, behavior: 'smooth' });
-    odpMap.flyTo([parseFloat(lat), parseFloat(lng)], 18, { duration: 1.2 });
+    odpMap.flyTo([parseFloat(lat), parseFloat(lng)], 18, { duration: 1.0 });
 }
 
-// Coordinate picking mode
 function startPickingCoordinatesOnMap(target) {
     isPickingMode = true;
     pickingTarget = target;
 
-    // Temporarily hide open modals to allow picking
     if (target === 'add') {
         document.getElementById('addOdpModal').classList.add('hidden');
     } else if (target === 'edit') {
@@ -1151,12 +1160,11 @@ function cancelMapPicking() {
     document.getElementById('odpMap').classList.remove('map-picking-mode');
 }
 
-// Modal Handlers
 function openAddOdpModal() {
-    document.getElementById('addOdpModal').classList.remove('hidden');
+    document.getElementById('addOdpModal')?.classList.remove('hidden');
 }
 function closeAddOdpModal() {
-    document.getElementById('addOdpModal').classList.add('hidden');
+    document.getElementById('addOdpModal')?.classList.add('hidden');
 }
 
 function openEditOdpModal(target) {
@@ -1183,7 +1191,7 @@ function openEditOdpModal(target) {
     document.getElementById('editOdpModal').classList.remove('hidden');
 }
 function closeEditOdpModal() {
-    document.getElementById('editOdpModal').classList.add('hidden');
+    document.getElementById('editOdpModal')?.classList.add('hidden');
 }
 
 function openUploadPhotoModal(id, code) {
@@ -1192,8 +1200,8 @@ function openUploadPhotoModal(id, code) {
     document.getElementById('uploadPhotoModal').classList.remove('hidden');
 }
 function closeUploadPhotoModal() {
-    document.getElementById('uploadPhotoModal').classList.add('hidden');
-    document.getElementById('quickPhotoPreview').classList.add('hidden');
+    document.getElementById('uploadPhotoModal')?.classList.add('hidden');
+    document.getElementById('quickPhotoPreview')?.classList.add('hidden');
 }
 
 function previewOdpImage(input, previewContainerId) {
@@ -1210,7 +1218,6 @@ function previewOdpImage(input, previewContainerId) {
     }
 }
 
-// Lightbox Handlers
 function openLightbox(url, caption) {
     document.getElementById('lightboxImage').src = url;
     document.getElementById('lightboxCaption').textContent = 'Foto Fisik: ' + caption;
@@ -1218,15 +1225,14 @@ function openLightbox(url, caption) {
     document.getElementById('odpLightboxModal').classList.remove('hidden');
 }
 function closeLightbox() {
-    document.getElementById('odpLightboxModal').classList.add('hidden');
-    document.getElementById('lightboxImage').src = '';
+    document.getElementById('odpLightboxModal')?.classList.add('hidden');
+    const img = document.getElementById('lightboxImage');
+    if (img) img.src = '';
 }
 
-// ==========================================
-// PORT ALLOCATION & CUSTOMER MANAGEMENT MODAL
-// ==========================================
 let currentActiveOdpId = null;
 let currentActiveOdpCode = '';
+let currentActiveOdpCapacity = 16;
 let currentTargetPortNumber = null;
 let searchDebounceTimer = null;
 const canEditPorts = document.getElementById('odpPortsModal')?.dataset.canEdit === 'true';
@@ -1246,20 +1252,15 @@ function openOdpPortsModal(odpId, codeOdp) {
 
     const roleNotice = document.getElementById('portsModalRoleNotice');
     if (roleNotice) {
-        if (!canEditPorts) {
-            roleNotice.classList.remove('hidden');
-        } else {
-            roleNotice.classList.add('hidden');
-        }
+        roleNotice.classList.toggle('hidden', canEditPorts);
     }
 
     document.getElementById('odpPortsModal').classList.remove('hidden');
-
     loadOdpPortsData(odpId);
 }
 
 function closeOdpPortsModal() {
-    document.getElementById('odpPortsModal').classList.add('hidden');
+    document.getElementById('odpPortsModal')?.classList.add('hidden');
     currentActiveOdpId = null;
     currentActiveOdpCode = '';
 }
@@ -1277,12 +1278,13 @@ function loadOdpPortsData(odpId) {
         document.getElementById('portsModalContent').classList.remove('hidden');
 
         const odp = data.odp;
+        currentActiveOdpCapacity = Number(odp.total_ports) || 16;
         document.getElementById('portsModalOdpCode').textContent = odp.code_odp;
-        
+
         let billingSubtitle = '';
         if (!isTechnician) {
             if (odp.connected_nodes && odp.connected_nodes.length > 0) {
-                billingSubtitle = odp.connected_nodes.map(n => `[${n.tenant_code}] ${n.name}`).join(' • ');
+                billingSubtitle = odp.connected_nodes.map(n => `[${n.tenant_code}] ${n.name}`).join(', ');
             } else if (odp.billing_node) {
                 billingSubtitle = `[${odp.billing_node.tenant_code}] ${odp.billing_node.name}`;
             } else {
@@ -1305,8 +1307,8 @@ function loadOdpPortsData(odpId) {
     })
     .catch(err => {
         document.getElementById('portsModalLoading').innerHTML = `
-            <div class="text-rose-500 font-semibold p-4">
-                <i class="fa-solid fa-triangle-exclamation mr-1"></i> Terjadi kesalahan saat memuat port: ${err.message}
+            <div class="font-semibold p-4 gn-status-danger rounded-lg">
+                Terjadi kesalahan saat memuat port: ${escapeHtml(err.message)}
             </div>
         `;
     });
@@ -1317,20 +1319,18 @@ function renderPortsTable(ports, canEdit) {
     tbody.innerHTML = '';
 
     if (!ports || ports.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400">Tidak ada slot port tersedia.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center gn-muted">Tidak ada slot port tersedia.</td></tr>`;
         return;
     }
 
     ports.forEach(p => {
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors';
+        tr.className = 'hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors';
 
-        // 1. Port Number
         const portCell = document.createElement('td');
-        portCell.className = 'py-3 px-4 text-center font-bold text-slate-700 dark:text-slate-300 font-mono text-sm';
+        portCell.className = 'py-3 px-4 text-center font-bold font-mono text-sm tabular-nums';
         portCell.textContent = p.port_number;
 
-        // 2. Customer Name & Info
         const nameCell = document.createElement('td');
         nameCell.className = 'py-3 px-4';
 
@@ -1339,47 +1339,45 @@ function renderPortsTable(ports, canEdit) {
         if (custs.length > 0) {
             let custHtml = '';
             if (p.is_conflict) {
-                custHtml += `<div class="mb-1 text-[10px] font-bold text-rose-500 flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i> Terdeteksi ${custs.length} Pelanggan di Port ini (Konflik Port)</div>`;
+                custHtml += `<div class="mb-1 text-[11px] font-semibold px-2 py-0.5 rounded gn-status-danger inline-flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Terdeteksi ${custs.length} pelanggan di port ini (konflik port)</div>`;
             }
             custs.forEach((cust, cIdx) => {
                 custHtml += `
-                    <div class="${cIdx > 0 ? 'mt-2 pt-2 border-t border-slate-100 dark:border-slate-800' : ''}">
-                        <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                    <div class="${cIdx > 0 ? 'mt-2 pt-2 border-t' : ''}" style="${cIdx > 0 ? 'border-color: var(--gn-line);' : ''}">
+                        <div class="font-bold flex items-center gap-1.5 flex-wrap">
                             <span>${escapeHtml(cust.name)}</span>
-                            ${(!isTechnician && cust.billing_node) ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">[${escapeHtml(cust.billing_node.tenant_code)}]</span>` : ''}
-                            <span class="text-slate-400 font-normal text-[11px]">- ${escapeHtml(cust.package_name || 'Standard')}</span>
+                            ${(!isTechnician && cust.billing_node) ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold gn-surface-alt border" style="border-color: var(--gn-line);">[${escapeHtml(cust.billing_node.tenant_code)}]</span>` : ''}
+                            <span class="gn-muted font-normal text-[11px]">- ${escapeHtml(cust.package_name || 'Standard')}</span>
                         </div>
-                        <div class="text-[10px] text-slate-400 font-mono mt-0.5">
-                            <span class="text-emerald-600 dark:text-emerald-400 font-semibold">${escapeHtml(cust.no_services)}</span>
-                            ${cust.phone ? ` • <i class="fa-brands fa-whatsapp text-emerald-500 text-[9px]"></i> ${escapeHtml(cust.phone)}` : ''}
-                            ${cust.address ? ` • <span title="${escapeHtml(cust.address)}">${escapeHtml(cust.address.substring(0, 35))}${cust.address.length > 35 ? '...' : ''}</span>` : ''}
+                        <div class="text-[11px] gn-muted font-mono mt-0.5">
+                            <span class="font-semibold" style="color: var(--gn-navy-ink);">${escapeHtml(cust.no_services)}</span>
+                            ${cust.phone ? ` / ${escapeHtml(cust.phone)}` : ''}
+                            ${cust.address ? ` / <span title="${escapeHtml(cust.address)}">${escapeHtml(cust.address.substring(0, 35))}${cust.address.length > 35 ? '...' : ''}</span>` : ''}
                         </div>
                     </div>
                 `;
             });
             nameCell.innerHTML = custHtml;
         } else {
-            nameCell.innerHTML = `<span class="text-slate-400 dark:text-slate-500 italic text-[11px]">Port Kosong (Tersedia)</span>`;
+            nameCell.innerHTML = `<span class="gn-muted text-[11px]">Port kosong (tersedia)</span>`;
         }
 
-        // 3. Status Badge
         const statusCell = document.createElement('td');
         statusCell.className = 'py-3 px-4 text-center';
         if (custs.length > 0) {
             const firstCust = custs[0];
             const st = (firstCust.status || '').toLowerCase();
             if (st === 'active' || st === 'aktif') {
-                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40">Aktif</span>`;
+                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-close">Aktif</span>`;
             } else if (st === 'isolated' || st === 'isolir') {
-                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40">Isolir</span>`;
+                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-process">Isolir</span>`;
             } else {
-                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300">Non-Aktif</span>`;
+                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-danger">Nonaktif</span>`;
             }
         } else {
-            statusCell.innerHTML = `<span class="text-slate-300 dark:text-slate-600">-</span>`;
+            statusCell.innerHTML = `<span class="gn-muted">-</span>`;
         }
 
-        // 4. Action Buttons
         const actionCell = document.createElement('td');
         actionCell.className = 'py-3 px-4 text-center';
 
@@ -1387,14 +1385,14 @@ function renderPortsTable(ports, canEdit) {
             if (custs.length > 0) {
                 let actionHtml = `<div class="flex items-center justify-center gap-1">`;
                 actionHtml += `
-                    <button type="button" onclick="openAssignPortModal(${p.port_number})" class="w-8 h-8 rounded-lg text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 flex items-center justify-center transition-colors" title="Ubah / Ganti Pelanggan Port ${p.port_number}">
-                        <i class="fa-solid fa-pen-to-square text-sm"></i>
+                    <button type="button" onclick="openAssignPortModal(${p.port_number})" aria-label="Ganti pelanggan port ${p.port_number}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-secondary flex items-center justify-center" title="Ubah / Ganti Pelanggan Port ${p.port_number}">
+                        <i class="fa-solid fa-pen-to-square text-xs" style="color: var(--gn-navy-ink);" aria-hidden="true"></i>
                     </button>
                 `;
                 custs.forEach(c => {
                     actionHtml += `
-                        <button type="button" onclick="detachCustomerPort(${p.port_number}, '${escapeHtml(c.name)}', ${c.id})" class="w-8 h-8 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center transition-colors" title="Lepas ${escapeHtml(c.name)} dari Port ${p.port_number}">
-                            <i class="fa-solid fa-link-slash text-xs"></i>
+                        <button type="button" onclick="detachCustomerPort(${p.port_number}, '${escapeHtml(c.name)}', ${c.id})" aria-label="Lepas ${escapeHtml(c.name)} dari port ${p.port_number}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-danger flex items-center justify-center" title="Lepas ${escapeHtml(c.name)} dari Port ${p.port_number}">
+                            <i class="fa-solid fa-link-slash text-xs" aria-hidden="true"></i>
                         </button>
                     `;
                 });
@@ -1402,13 +1400,13 @@ function renderPortsTable(ports, canEdit) {
                 actionCell.innerHTML = actionHtml;
             } else {
                 actionCell.innerHTML = `
-                    <button type="button" onclick="openAssignPortModal(${p.port_number})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 dark:text-emerald-300 text-[11px] font-bold border border-emerald-200 dark:border-emerald-800/40 transition-colors mx-auto">
-                        <i class="fa-solid fa-plus text-[10px]"></i> Pasang
+                    <button type="button" onclick="openAssignPortModal(${p.port_number})" class="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] gn-btn-primary mx-auto">
+                        <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i> Pasang
                     </button>
                 `;
             }
         } else {
-            actionCell.innerHTML = `<span class="text-[10px] text-slate-400 font-semibold italic"><i class="fa-solid fa-lock text-[9px] mr-0.5"></i>Read-Only</span>`;
+            actionCell.innerHTML = `<span class="text-[11px] gn-muted font-semibold">Baca saja</span>`;
         }
 
         tr.appendChild(portCell);
@@ -1418,7 +1416,6 @@ function renderPortsTable(ports, canEdit) {
         tbody.appendChild(tr);
     });
 }
-
 
 function renderUnassignedCustomers(unassigned, canEdit) {
     const sec = document.getElementById('unassignedCustomersSection');
@@ -1433,10 +1430,10 @@ function renderUnassignedCustomers(unassigned, canEdit) {
     sec.classList.remove('hidden');
     unassigned.forEach(c => {
         const item = document.createElement('div');
-        item.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700/60 text-[11px] text-slate-800 dark:text-slate-200';
+        item.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-lg gn-surface text-[11px]';
         item.innerHTML = `
-            <span>${(!isTechnician && c.billing_node) ? `<strong class="text-indigo-600 dark:text-indigo-400 font-mono">[${escapeHtml(c.billing_node.tenant_code)}]</strong> ` : ''}<strong>${escapeHtml(c.name)}</strong> (${escapeHtml(c.no_services)})</span>
-            ${canEdit ? `<button type="button" data-cust-id="${c.id}" data-cust-name="${escapeHtml(c.name)}" onclick="quickAssignUnassigned(this)" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-bold">Pilih Port</button>` : ''}
+            <span>${(!isTechnician && c.billing_node) ? `<strong class="font-mono" style="color: var(--gn-navy-ink);">[${escapeHtml(c.billing_node.tenant_code)}]</strong> ` : ''}<strong>${escapeHtml(c.name)}</strong> (${escapeHtml(c.no_services)})</span>
+            ${canEdit ? `<button type="button" data-cust-id="${c.id}" data-cust-name="${escapeHtml(c.name)}" onclick="quickAssignUnassigned(this)" class="text-xs hover:underline font-bold" style="color: var(--gn-navy-ink);">Pilih Port</button>` : ''}
         `;
         list.appendChild(item);
     });
@@ -1445,11 +1442,11 @@ function renderUnassignedCustomers(unassigned, canEdit) {
 function quickAssignUnassigned(btn) {
     const customerId = btn.dataset.custId;
     const customerName = btn.dataset.custName;
-    const maxCap = parseInt(document.getElementById('portsModalCapacity').textContent || '16');
+    const maxCap = currentActiveOdpCapacity || 16;
 
     const port = prompt(`Masukkan nomor port (1-${maxCap}) untuk [${customerName}]:`, '1');
     if (!port) return;
-    const pNum = parseInt(port);
+    const pNum = parseInt(port, 10);
     if (isNaN(pNum) || pNum < 1 || pNum > maxCap) {
         showToast(`Nomor port harus berupa angka antara 1 dan ${maxCap}.`, 'warning');
         return;
@@ -1457,9 +1454,6 @@ function quickAssignUnassigned(btn) {
     executeAssignCustomerToPort(pNum, customerId);
 }
 
-// ==========================================
-// SUB-MODAL ASSIGN CUSTOMER
-// ==========================================
 function openAssignPortModal(portNumber) {
     if (!canEditPorts) return;
     currentTargetPortNumber = portNumber;
@@ -1471,7 +1465,7 @@ function openAssignPortModal(portNumber) {
 }
 
 function closeAssignPortModal() {
-    document.getElementById('assignPortModal').classList.add('hidden');
+    document.getElementById('assignPortModal')?.classList.add('hidden');
     currentTargetPortNumber = null;
 }
 
@@ -1485,7 +1479,7 @@ function debounceSearchCustomers() {
 
 function searchCustomersForPort(query) {
     const container = document.getElementById('assignSearchResultsList');
-    container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400"><i class="fa-solid fa-circle-notch fa-spin text-emerald-500 mr-1"></i> Mencari...</div>`;
+    container.innerHTML = `<div class="p-4 text-center text-xs gn-muted"><i class="fa-solid fa-circle-notch fa-spin mr-1" aria-hidden="true"></i> Mencari...</div>`;
 
     fetch(`/maps/odp/${currentActiveOdpId}/search-customers?q=${encodeURIComponent(query)}&all_nodes=1`, {
         headers: { 'Accept': 'application/json' }
@@ -1493,57 +1487,59 @@ function searchCustomersForPort(query) {
     .then(res => res.json())
     .then(data => {
         if (!data.customers || data.customers.length === 0) {
-            container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Tidak ada pelanggan yang cocok.</div>`;
+            container.innerHTML = `<div class="p-6 text-center text-xs gn-muted">Tidak ada pelanggan yang cocok.</div>`;
             return;
         }
 
         container.innerHTML = '';
         data.customers.forEach(c => {
             const isCurrentlyOnOdp = (c.odp_name === currentActiveOdpCode);
-            const div = document.createElement('div');
-            div.className = 'p-3 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30 flex items-center justify-between gap-3 cursor-pointer transition-colors';
-            div.onclick = () => {
+            const row = document.createElement('div');
+            row.className = 'p-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] flex items-center justify-between gap-3 transition-colors';
+
+            const chooseAction = () => {
                 window.confirmAction({
                     title: 'Pasang Pelanggan ke Port',
                     message: `Pasang pelanggan [${c.name}] (${c.no_services}) ke Port #${currentTargetPortNumber}?`,
                     confirmText: 'Ya, Pasang ke Port',
-                    confirmClass: 'bg-emerald-600 hover:bg-emerald-500 text-white',
+                    confirmClass: 'gn-btn-primary',
                     icon: 'fa-solid fa-plug',
-                    iconBg: 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400',
+                    iconBg: 'gn-status-pending',
                     onConfirm: () => {
                         executeAssignCustomerToPort(currentTargetPortNumber, c.id);
                     }
                 });
             };
 
-            div.innerHTML = `
-                <div>
-                    <div class="font-bold text-xs text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+            row.innerHTML = `
+                <div class="min-w-0">
+                    <div class="font-bold text-xs flex items-center gap-1.5 flex-wrap">
                         <span>${escapeHtml(c.name)}</span>
-                        ${(!isTechnician && c.billing_node) ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">[${escapeHtml(c.billing_node.tenant_code)}]</span>` : ''}
-                        ${isCurrentlyOnOdp ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-700">Port Saat Ini: ${c.port_number || 'Belum diatur'}</span>` : ''}
+                        ${(!isTechnician && c.billing_node) ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold gn-surface border" style="border-color: var(--gn-line);">[${escapeHtml(c.billing_node.tenant_code)}]</span>` : ''}
+                        ${isCurrentlyOnOdp ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold gn-status-pending">Port Saat Ini: ${c.port_number || 'Belum diatur'}</span>` : ''}
                     </div>
-                    <div class="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-                        <span class="text-emerald-600 font-semibold">${escapeHtml(c.no_services)}</span>
-                        ${c.package_name ? ` • ${escapeHtml(c.package_name)}` : ''}
-                        ${c.phone ? ` • ${escapeHtml(c.phone)}` : ''}
+                    <div class="text-[11px] gn-muted font-mono mt-0.5">
+                        <span class="font-semibold" style="color: var(--gn-navy-ink);">${escapeHtml(c.no_services)}</span>
+                        ${c.package_name ? ` / ${escapeHtml(c.package_name)}` : ''}
+                        ${c.phone ? ` / ${escapeHtml(c.phone)}` : ''}
                     </div>
-                    ${c.address ? `<div class="text-[10px] text-slate-400 truncate max-w-sm">${escapeHtml(c.address)}</div>` : ''}
+                    ${c.address ? `<div class="text-[11px] gn-muted truncate max-w-sm">${escapeHtml(c.address)}</div>` : ''}
                 </div>
-                <button type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm flex items-center gap-1 flex-shrink-0">
-                    <i class="fa-solid fa-check text-[10px]"></i> Pilih
+                <button type="button" class="min-h-[36px] px-3 py-1 text-xs gn-btn-primary shrink-0">
+                    Pilih
                 </button>
             `;
-            container.appendChild(div);
+            row.querySelector('button').addEventListener('click', chooseAction);
+            container.appendChild(row);
         });
     })
     .catch(err => {
-        container.innerHTML = `<div class="p-4 text-center text-xs text-rose-500">Gagal mencari data: ${err.message}</div>`;
+        container.innerHTML = `<div class="p-4 text-center text-xs gn-status-danger">Gagal mencari data: ${escapeHtml(err.message)}</div>`;
     });
 }
 
 function executeAssignCustomerToPort(portNumber, customerId) {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') 
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
         || document.querySelector('input[name="_token"]')?.value;
 
     fetch(`/maps/odp/${currentActiveOdpId}/assign-port`, {
@@ -1580,11 +1576,11 @@ function detachCustomerPort(portNumber, customerName, customerId = null) {
         title: 'Lepas Pelanggan dari Port',
         message: `Apakah Anda yakin ingin melepas pelanggan [${customerName}] dari Port #${portNumber}?`,
         confirmText: 'Ya, Lepas Port',
-        confirmClass: 'bg-rose-600 hover:bg-rose-500 text-white',
+        confirmClass: 'gn-btn-danger',
         icon: 'fa-solid fa-triangle-exclamation',
-        iconBg: 'bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400',
+        iconBg: 'gn-status-danger',
         onConfirm: () => {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') 
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
                 || document.querySelector('input[name="_token"]')?.value;
 
             const payload = { port_number: portNumber };
@@ -1607,7 +1603,7 @@ function detachCustomerPort(portNumber, customerName, customerId = null) {
                     showToast(res.message || 'Gagal melepas pelanggan dari port.', 'error');
                     return;
                 }
-                showToast(res.message || `Pelanggan berhasil dilepas dari Port #${portNumber}.`, 'success');
+                showToast(res.message || `Pelanggan dilepas dari Port #${portNumber}.`, 'success');
                 loadOdpPortsData(currentActiveOdpId);
             })
             .catch(err => {
@@ -1617,25 +1613,14 @@ function detachCustomerPort(portNumber, customerName, customerId = null) {
     });
 }
 
-
-function escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
-
 function confirmDeleteOdp(id, code) {
     window.confirmAction({
         title: 'Hapus Master ODP',
         message: `Apakah Anda yakin ingin menghapus data ODP [${code}]? Seluruh foto fisik dan titik koordinat akan terhapus permanen dari sistem.`,
         confirmText: 'Ya, Hapus ODP',
-        confirmClass: 'bg-rose-600 hover:bg-rose-500 text-white',
+        confirmClass: 'gn-btn-danger',
         icon: 'fa-solid fa-trash',
-        iconBg: 'bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400',
+        iconBg: 'gn-status-danger',
         onConfirm: () => {
             const form = document.getElementById(`deleteOdpForm-${id}`);
             if (form) form.submit();
@@ -1646,11 +1631,11 @@ function confirmDeleteOdp(id, code) {
 function triggerOdpSync() {
     window.confirmAction({
         title: 'Sinkronkan Master Data ODP',
-        message: 'Tarik seluruh data master ODP (koordinat, kapasitas port, foto fisik, dan catatan tiang) langsung dari database server billing ke central-ticketing tanpa memerlukan data pelanggan?',
+        message: 'Tarik seluruh data master ODP (koordinat, kapasitas port, foto fisik, dan catatan tiang) langsung dari server billing ke central-ticketing?',
         confirmText: 'Ya, Mulai Sinkronisasi',
-        confirmClass: 'bg-sky-600 hover:bg-sky-500 text-white',
+        confirmClass: 'gn-btn-primary',
         icon: 'fa-solid fa-arrows-rotate',
-        iconBg: 'bg-sky-100 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400',
+        iconBg: 'gn-status-pending',
         onConfirm: () => {
             const btn = document.getElementById('btnSyncBillingOdp');
             const icon = document.getElementById('iconSyncBillingOdp');
@@ -1661,7 +1646,7 @@ function triggerOdpSync() {
             if (icon) icon.classList.add('fa-spin');
             if (text) text.innerText = 'Menyinkronkan...';
 
-            fetch('{{ route('odp.sync') }}', {
+            fetch(odpSyncUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1669,7 +1654,7 @@ function triggerOdpSync() {
                     'Accept': 'application/json'
                 },
                 body: JSON.stringify({
-                    billing_node_id: '{{ request('billing_node_id') }}' || null
+                    billing_node_id: activeBillingNodeId
                 })
             })
             .then(res => res.json())
@@ -1681,17 +1666,29 @@ function triggerOdpSync() {
                     showToast(res.message || 'Gagal menyinkronkan ODP.', 'error');
                     if (btn) btn.disabled = false;
                     if (icon) icon.classList.remove('fa-spin');
-                    if (text) text.innerText = 'Sync dari Billing';
+                    if (text) text.innerText = 'Sync Billing';
                 }
             })
             .catch(err => {
                 showToast('Kesalahan jaringan: ' + err.message, 'error');
                 if (btn) btn.disabled = false;
                 if (icon) icon.classList.remove('fa-spin');
-                if (text) text.innerText = 'Sync dari Billing';
+                if (text) text.innerText = 'Sync Billing';
             });
         }
     });
 }
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeLightbox();
+        closeAssignPortModal();
+        closeOdpPortsModal();
+        closeUploadPhotoModal();
+        closeEditOdpModal();
+        closeAddOdpModal();
+        if (isPickingMode) cancelMapPicking();
+    }
+});
 </script>
 @endpush

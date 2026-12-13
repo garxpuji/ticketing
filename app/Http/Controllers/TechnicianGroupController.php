@@ -16,9 +16,6 @@ use Illuminate\View\View;
 
 class TechnicianGroupController extends Controller implements HasMiddleware
 {
-    /**
-     * Get the middleware that should be assigned to the controller.
-     */
     public static function middleware(): array
     {
         return [
@@ -26,9 +23,6 @@ class TechnicianGroupController extends Controller implements HasMiddleware
         ];
     }
 
-    /**
-     * Display a listing of technician groups.
-     */
     public function index(Request $request): View
     {
         $query = TechnicianGroup::withCount(['users', 'tickets']);
@@ -49,13 +43,11 @@ class TechnicianGroupController extends Controller implements HasMiddleware
 
         $groups = $query->latest()->paginate(10)->withQueryString();
 
-        // Calculate summary cards
         $totalGroups = TechnicianGroup::count();
         $activeGroups = TechnicianGroup::where('is_active', true)->count();
         $connectedTelegram = TechnicianGroup::whereNotNull('telegram_chat_id')->where('telegram_chat_id', '!=', '')->count();
         $totalTechnicians = User::where('role', 'technician')->whereNotNull('technician_group_id')->count();
 
-        // All active technicians for assignment modal
         $unassignedTechnicians = User::where('role', 'technician')
             ->where('is_active', true)
             ->whereNull('technician_group_id')
@@ -72,9 +64,6 @@ class TechnicianGroupController extends Controller implements HasMiddleware
         ));
     }
 
-    /**
-     * Store a newly created technician group.
-     */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -94,9 +83,6 @@ class TechnicianGroupController extends Controller implements HasMiddleware
         return back()->with('success', "Grup Teknisi '{$validated['name']}' berhasil ditambahkan.");
     }
 
-    /**
-     * Update the specified technician group.
-     */
     public function update(Request $request, int|string $id): RedirectResponse
     {
         $group = TechnicianGroup::findOrFail($id);
@@ -118,9 +104,6 @@ class TechnicianGroupController extends Controller implements HasMiddleware
         return back()->with('success', "Grup Teknisi '{$group->name}' berhasil diperbarui.");
     }
 
-    /**
-     * Remove the specified technician group.
-     */
     public function destroy(int|string $id): RedirectResponse
     {
         $group = TechnicianGroup::withCount(['users', 'tickets'])->findOrFail($id);
@@ -129,7 +112,6 @@ class TechnicianGroupController extends Controller implements HasMiddleware
             return back()->with('error', "Grup '{$group->name}' tidak dapat dihapus karena sudah memiliki {$group->tickets_count} riwayat tiket.");
         }
 
-        // Unbind any users before deleting
         User::where('technician_group_id', $group->id)->update(['technician_group_id' => null]);
 
         $groupName = $group->name;
@@ -138,9 +120,6 @@ class TechnicianGroupController extends Controller implements HasMiddleware
         return back()->with('success', "Grup Teknisi '{$groupName}' berhasil dihapus.");
     }
 
-    /**
-     * Test sending a sample Telegram notification to this group.
-     */
     public function testTelegram(int|string $id, TelegramService $telegramService): JsonResponse
     {
         $group = TechnicianGroup::findOrFail($id);

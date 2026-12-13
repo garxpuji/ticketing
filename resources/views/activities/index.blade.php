@@ -1,106 +1,113 @@
 @extends('layouts.app')
 
-@section('title', 'Log Aktivitas Sistem')
+@section('title', 'Log Aktivitas')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header Banner -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors">
+<div class="space-y-5">
+    <div class="gn-surface p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <div class="flex items-center gap-2 mb-2 text-xs text-slate-500 dark:text-slate-400">
-                <a href="{{ route('dashboard') }}" class="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors flex items-center gap-1 font-medium">
-                    <i class="fa-solid fa-chart-pie text-[11px]"></i>
-                    <span>Dashboard</span>
-                </a>
-                <i class="fa-solid fa-chevron-right text-[9px] text-slate-300 dark:text-slate-600"></i>
-                <span class="font-semibold text-slate-700 dark:text-slate-200">Aktivitas</span>
-            </div>
-
-            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-                <i class="fa-solid fa-clock-rotate-left text-[#f47b20]"></i>
-                <span>Semua Aktivitas Sistem & Tiket</span>
-            </h1>
-            <p class="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1">
-                Rekam jejak audit trail seluruh tindakan pengguna, pembuatan tiket, penugasan teknisi, dan pembaruan status pengerjaan.
+            <h1 class="gn-page-title">Log Aktivitas Sistem & Tiket</h1>
+            <p class="text-xs sm:text-sm gn-muted mt-1">
+                Riwayat pembuatan tiket, penugasan teknisi, dan perubahan status pengerjaan.
             </p>
         </div>
 
-        <div class="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-            <a href="{{ route('dashboard') }}"
-                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm rounded-xl transition-all border border-slate-200/60 dark:border-slate-700">
-                <i class="fa-solid fa-chart-pie text-xs"></i>
-                <span>Kembali ke Dashboard</span>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <a href="{{ route('dashboard') }}" class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-secondary">
+                <i class="fa-solid fa-chart-pie text-xs" aria-hidden="true"></i>
+                <span>Dashboard</span>
             </a>
-            <a href="{{ route('tickets.index') }}"
-                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-md shadow-emerald-600/25 transition-all hover:scale-[1.02]">
-                <i class="fa-solid fa-list-check text-xs"></i>
+            <a href="{{ route('tickets.index') }}" class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-primary">
+                <i class="fa-solid fa-list-check text-xs" aria-hidden="true"></i>
                 <span>Direktori Tiket</span>
             </a>
         </div>
     </div>
 
-    <!-- Search Bar -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 rounded-2xl shadow-sm transition-colors">
-        <form action="{{ route('activities.index') }}" method="GET" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div class="relative flex-1">
-                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none">
-                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                </span>
-                <input type="text" name="search" value="{{ request('search') }}" 
-                    placeholder="Cari aktivitas, nama user, remark, no tiket..."
-                    class="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-400/30 transition-all">
+    <div class="gn-surface p-4 sm:p-5">
+        <form action="{{ route('activities.index') }}" method="GET" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+            <div class="flex-1">
+                <label for="activitySearch" class="block text-xs font-semibold mb-1.5">Cari log aktivitas</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 gn-muted pointer-events-none">
+                        <i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i>
+                    </span>
+                    <input type="text"
+                        id="activitySearch"
+                        name="search"
+                        value="{{ request('search') }}"
+                        placeholder="Nama user, catatan, atau nomor tiket..."
+                        class="w-full pl-9 pr-3 py-2 min-h-[44px] sm:min-h-[40px] gn-input text-xs sm:text-sm">
+                </div>
             </div>
 
             <div class="flex items-center gap-2">
                 @if(request('search'))
-                <a href="{{ route('activities.index') }}" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl transition-all text-center">
+                <a href="{{ route('activities.index') }}" class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                     Reset
                 </a>
                 @endif
-                <button type="submit" class="px-5 py-2 bg-[#f47b20] hover:bg-orange-600 text-white text-xs font-semibold rounded-xl shadow-md shadow-orange-500/20 transition-all text-center">
-                    Cari
+                <button type="submit" data-loading-text="Mencari..." class="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary">
+                    Cari Aktivitas
                 </button>
             </div>
         </form>
     </div>
 
-    <!-- Card Tabel Semua Aktivitas (Clean Minimalist Style) -->
-    <div class="bg-[#edf2f7]/80 dark:bg-slate-900 border border-[#d7e2ec] dark:border-slate-800 p-5 sm:p-7 rounded-2xl shadow-sm transition-colors">
-        <div class="flex items-center justify-between mb-4">
-            <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#f47b20] dark:text-orange-400">
-                DAFTAR SEMUA AKTIVITAS ({{ $activities->total() }})
-            </h3>
+    <div class="gn-surface overflow-hidden">
+        <div class="p-4 sm:p-5 border-b flex items-center justify-between gap-2" style="border-color: var(--gn-line);">
+            <h2 class="font-bold text-sm sm:text-base">Daftar Aktivitas</h2>
+            <span class="text-xs gn-muted tabular-nums">{{ number_format($activities->total()) }} catatan</span>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                    <tr class="text-[#596d84] dark:text-slate-400 font-semibold border-b border-[#cfdbe8] dark:border-slate-800">
-                        <th class="py-3 px-3 w-14 text-center">No</th>
-                        <th class="py-3 px-4 w-32">Name</th>
-                        <th class="py-3 px-4 w-32">Level</th>
-                        <th class="py-3 px-4 w-52">Time</th>
-                        <th class="py-3 px-4">Remark</th>
+        <div class="block md:hidden divide-y" style="border-color: var(--gn-line);">
+            @forelse($activities as $act)
+            <div class="p-4 space-y-2 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold">{{ $act->user->name ?? 'System' }}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-surface-alt capitalize">{{ $act->user->role ?? 'User' }}</span>
+                </div>
+                <div class="gn-muted font-mono text-[11px] tabular-nums">{{ $act->created_at->format('d M Y, H:i:s') }}</div>
+                <div class="leading-relaxed">
+                    @if($act->ticket)
+                    <a href="{{ route('tickets.show', $act->ticket->id) }}" class="font-mono font-bold underline mr-1" style="color: var(--gn-navy-ink);">
+                        [{{ $act->ticket->ticket_number }}]
+                    </a>
+                    @endif
+                    <span>{{ $act->remark ?: 'Aktivitas tiket' }}</span>
+                </div>
+            </div>
+            @empty
+            <div class="p-8 text-center space-y-2">
+                <p class="font-semibold text-sm">Tidak ada catatan aktivitas ditemukan.</p>
+                @if(request('search'))
+                <a href="{{ route('activities.index') }}" class="inline-flex items-center justify-center min-h-[44px] px-4 py-2 text-xs gn-btn-secondary">Reset pencarian</a>
+                @endif
+            </div>
+            @endforelse
+        </div>
+
+        <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead class="border-b font-semibold gn-muted" style="background-color: var(--gn-surface-alt); border-color: var(--gn-line);">
+                    <tr>
+                        <th class="py-3 px-4 w-14 text-center">No</th>
+                        <th class="py-3 px-4 w-40">Pengguna</th>
+                        <th class="py-3 px-4 w-28">Peran</th>
+                        <th class="py-3 px-4 w-48">Waktu</th>
+                        <th class="py-3 px-4">Keterangan</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[#dbe5f0] dark:divide-slate-800/80 text-xs sm:text-sm">
+                <tbody class="divide-y" style="border-color: var(--gn-line);">
                     @forelse($activities as $index => $act)
-                    <tr class="hover:bg-white/40 dark:hover:bg-slate-800/40 transition-colors">
-                        <td class="py-3 px-3 text-center text-[#334155] dark:text-slate-300 font-medium">
-                            {{ $activities->firstItem() + $index }}
-                        </td>
-                        <td class="py-3 px-4 text-[#1e293b] dark:text-slate-200 font-medium whitespace-nowrap">
-                            {{ $act->user->name ?? 'System' }}
-                        </td>
-                        <td class="py-3 px-4 text-[#334155] dark:text-slate-300 whitespace-nowrap">
-                            {{ ucfirst($act->user->role ?? 'User') }}
-                        </td>
-                        <td class="py-3 px-4 text-[#334155] dark:text-slate-300 whitespace-nowrap font-mono text-xs">
-                            {{ $act->created_at->format('d-M-Y - H:i:s') }}
-                        </td>
-                        <td class="py-3 px-4 text-[#334155] dark:text-slate-300">
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3 px-4 text-center gn-muted tabular-nums">{{ $activities->firstItem() + $index }}</td>
+                        <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ $act->user->name ?? 'System' }}</td>
+                        <td class="py-3 px-4 whitespace-nowrap capitalize">{{ $act->user->role ?? 'User' }}</td>
+                        <td class="py-3 px-4 whitespace-nowrap font-mono gn-muted tabular-nums">{{ $act->created_at->format('d M Y, H:i:s') }}</td>
+                        <td class="py-3 px-4 leading-relaxed">
                             @if($act->ticket)
-                            <a href="{{ route('tickets.show', $act->ticket->id) }}" class="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline mr-1">
+                            <a href="{{ route('tickets.show', $act->ticket->id) }}" class="font-mono font-bold hover:underline mr-1" style="color: var(--gn-navy-ink);">
                                 [{{ $act->ticket->ticket_number }}]
                             </a>
                             @endif
@@ -109,9 +116,11 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" class="py-12 text-center text-slate-400">
-                            <i class="fa-solid fa-clock-rotate-left text-3xl mb-2 text-slate-300 dark:text-slate-600 block"></i>
-                            <span class="font-medium">Tidak ada catatan aktivitas yang ditemukan.</span>
+                        <td colspan="5" class="py-12 text-center">
+                            <p class="font-semibold text-sm">Tidak ada catatan aktivitas ditemukan.</p>
+                            @if(request('search'))
+                            <a href="{{ route('activities.index') }}" class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 text-xs gn-btn-secondary mt-3">Reset pencarian</a>
+                            @endif
                         </td>
                     </tr>
                     @endforelse
@@ -120,7 +129,7 @@
         </div>
 
         @if($activities->hasPages())
-        <div class="pt-5 mt-4 border-t border-slate-100 dark:border-slate-800">
+        <div class="p-4 border-t" style="border-color: var(--gn-line);">
             {{ $activities->links() }}
         </div>
         @endif

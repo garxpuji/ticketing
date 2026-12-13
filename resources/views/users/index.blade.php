@@ -3,63 +3,56 @@
 @section('title', 'Kelola Pengguna')
 
 @section('content')
-<div class="space-y-6">
-    <!-- Header Section -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden transition-colors">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-transparent"></div>
+<div class="space-y-5">
+    <div class="gn-surface p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20 shrink-0">
-                    <i class="fa-solid fa-users text-base"></i>
-                </div>
-                <span>Manajemen User System</span>
-            </h1>
-            <p class="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1">
-                Kelola akun Admin, Operator, dan Teknisi penanggung jawab billing.
+            <h1 class="gn-page-title">Kelola Pengguna Sistem</h1>
+            <p class="text-xs sm:text-sm gn-muted mt-1">
+                Atur akun Admin, Operator, dan Teknisi beserta grup penugasan Telegram.
             </p>
         </div>
-        <div>
-            <button onclick="openCreateModal()" class="w-full sm:w-auto min-h-[42px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-400">
-                <i class="fa-solid fa-user-plus"></i> Tambah User Baru
-            </button>
+        <button type="button" onclick="openCreateModal()" class="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-primary inline-flex items-center justify-center gap-2 shrink-0">
+            <i class="fa-solid fa-user-plus text-xs" aria-hidden="true"></i>
+            <span>Tambah User Baru</span>
+        </button>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="gn-surface p-4">
+            <div class="text-xs font-semibold gn-muted">Total pengguna</div>
+            <div class="text-2xl font-extrabold mt-1 tabular-nums">{{ $totalUsers }}</div>
+        </div>
+        <div class="gn-surface p-4">
+            <div class="text-xs font-semibold gn-muted">Admin</div>
+            <div class="text-2xl font-extrabold mt-1 tabular-nums" style="color: var(--gn-navy-ink);">{{ $adminCount }}</div>
+        </div>
+        <div class="gn-surface p-4">
+            <div class="text-xs font-semibold gn-muted">Operator</div>
+            <div class="text-2xl font-extrabold mt-1 tabular-nums">{{ $operatorCount }}</div>
+        </div>
+        <div class="gn-surface p-4">
+            <div class="text-xs font-semibold gn-muted">Teknisi</div>
+            <div class="text-2xl font-extrabold mt-1 tabular-nums">{{ $technicianCount }}</div>
         </div>
     </div>
 
-    <!-- Summary Stats Grid -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 relative overflow-hidden group hover:border-slate-300 dark:hover:border-slate-700 shadow-sm transition-all">
-            <div class="text-[11px] text-slate-400 dark:text-slate-500 font-semibold uppercase tracking-wider">Total User</div>
-            <div class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ $totalUsers }}</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 relative overflow-hidden group hover:border-slate-300 dark:hover:border-slate-700 shadow-sm transition-all">
-            <div class="text-[11px] text-purple-600 dark:text-purple-400 font-semibold uppercase tracking-wider">Admin</div>
-            <div class="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-1">{{ $adminCount }}</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 relative overflow-hidden group hover:border-slate-300 dark:hover:border-slate-700 shadow-sm transition-all">
-            <div class="text-[11px] text-sky-600 dark:text-sky-400 font-semibold uppercase tracking-wider">Operator</div>
-            <div class="text-2xl font-bold text-sky-600 dark:text-sky-400 mt-1">{{ $operatorCount }}</div>
-        </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 relative overflow-hidden group hover:border-slate-300 dark:hover:border-slate-700 shadow-sm transition-all">
-            <div class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider">Teknisi</div>
-            <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{{ $technicianCount }}</div>
-        </div>
-    </div>
-
-    <!-- Filter & Search Bar -->
-    <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm relative transition-colors">
-        <form action="{{ route('users.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+    <div class="gn-surface p-4 sm:p-5">
+        <form action="{{ route('users.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Cari User</label>
+                <label for="userSearchInput" class="block text-xs font-semibold mb-1.5">Cari pengguna</label>
                 <div class="relative">
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Nama, email, No WA..." class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30 transition">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 gn-muted pointer-events-none">
+                        <i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i>
+                    </span>
+                    <input type="text" id="userSearchInput" name="search" value="{{ request('search') }}" placeholder="Nama, email, No. WA..."
+                        class="w-full min-h-[44px] sm:min-h-[40px] pl-9 pr-3 py-2 gn-input text-xs">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Role / Peran</label>
-                <select name="role" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30 transition">
-                    <option value="">Semua Role</option>
+                <label for="userRoleFilter" class="block text-xs font-semibold mb-1.5">Peran</label>
+                <select id="userRoleFilter" name="role" data-no-searchable class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
+                    <option value="">Semua Peran</option>
                     <option value="admin" {{ request('role') == 'admin' ? 'selected' : '' }}>Admin</option>
                     <option value="operator" {{ request('role') == 'operator' ? 'selected' : '' }}>Operator</option>
                     <option value="technician" {{ request('role') == 'technician' ? 'selected' : '' }}>Teknisi</option>
@@ -67,8 +60,8 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Status Akun</label>
-                <select name="status" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30 transition">
+                <label for="userStatusFilter" class="block text-xs font-semibold mb-1.5">Status akun</label>
+                <select id="userStatusFilter" name="status" data-no-searchable class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
                     <option value="">Semua Status</option>
                     <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Aktif</option>
                     <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Nonaktif</option>
@@ -76,83 +69,64 @@
             </div>
 
             <div class="flex items-end gap-2">
-                <button type="submit" class="flex-1 min-h-[42px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2.5 px-4 rounded-xl shadow-sm shadow-emerald-600/20 transition flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-emerald-400">
-                    <i class="fa-solid fa-filter text-xs"></i> Filter
+                <button type="submit" data-loading-text="Memuat..." class="flex-1 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-primary">
+                    Terapkan Filter
                 </button>
-                <a href="{{ route('users.index') }}" class="min-h-[42px] bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 font-medium text-xs py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 transition flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-slate-400">
+                <a href="{{ route('users.index') }}" class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                     Reset
                 </a>
             </div>
         </form>
     </div>
 
-    <!-- Users Container -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm transition-colors">
-
-        <!-- Desktop Table View -->
+    <div class="gn-surface overflow-hidden">
         <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs text-slate-700 dark:text-slate-300">
-                <thead>
-                    <tr class="bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px] font-semibold">
-                        <th class="py-3.5 px-5">User</th>
-                        <th class="py-3.5 px-5">No WA / HP</th>
-                        <th class="py-3.5 px-5">Role</th>
+            <table class="w-full text-left border-collapse text-xs">
+                <thead class="border-b font-semibold gn-muted" style="background-color: var(--gn-surface-alt); border-color: var(--gn-line);">
+                    <tr>
+                        <th class="py-3.5 px-5">Pengguna</th>
+                        <th class="py-3.5 px-5">No. WA / HP</th>
+                        <th class="py-3.5 px-5">Peran & Grup</th>
                         <th class="py-3.5 px-5">Status</th>
                         <th class="py-3.5 px-5 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200/80 dark:divide-slate-800">
+                <tbody class="divide-y" style="border-color: var(--gn-line);">
                     @forelse($users as $user)
-                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-                        <td class="py-4 px-5">
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3.5 px-5">
                             <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 flex items-center justify-center font-bold text-xs border border-slate-200 dark:border-slate-700 shrink-0">
+                                <div class="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs shrink-0" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);">
                                     {{ strtoupper(substr($user->name, 0, 1)) }}
                                 </div>
                                 <div>
-                                    <div class="font-semibold text-slate-900 dark:text-slate-100 text-xs">{{ $user->name }}</div>
-                                    <div class="text-[11px] text-slate-400 dark:text-slate-500">{{ $user->email }}</div>
+                                    <div class="font-semibold">{{ $user->name }}</div>
+                                    <div class="text-[11px] gn-muted">{{ $user->email }}</div>
                                 </div>
                             </div>
                         </td>
-                        <td class="py-4 px-5 text-slate-700 dark:text-slate-300 font-mono text-xs">
-                            {{ $user->phone ?? '-' }}
-                        </td>
-                        <td class="py-4 px-5">
+                        <td class="py-3.5 px-5 font-mono">{{ $user->phone ?? '-' }}</td>
+                        <td class="py-3.5 px-5">
                             @if($user->role === 'admin')
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/80 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/40 uppercase tracking-wider">
-                                <i class="fa-solid fa-shield-halved mr-1"></i> Admin
-                            </span>
+                            <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);">Admin</span>
                             @elseif($user->role === 'operator')
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200/80 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/40 uppercase tracking-wider">
-                                <i class="fa-solid fa-user-gear mr-1"></i> Operator
-                            </span>
+                            <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-pending">Operator</span>
                             @else
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40 uppercase tracking-wider">
-                                <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Teknisi
-                            </span>
+                            <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-close">Teknisi</span>
                             @if($user->technicianGroup)
                             <div class="mt-1">
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                                    <i class="fa-solid fa-users text-[9px] text-emerald-500"></i> {{ $user->technicianGroup->name }}
-                                </span>
+                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium gn-surface-alt">{{ $user->technicianGroup->name }}</span>
                             </div>
                             @endif
                             @endif
                         </td>
-                        <td class="py-4 px-5">
-                            @if($user->is_active)
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40 uppercase tracking-wider">
-                                Aktif
+                        <td class="py-3.5 px-5">
+                            <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold {{ $user->is_active ? 'gn-status-close' : 'gn-status-danger' }}">
+                                {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
                             </span>
-                            @else
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40 uppercase tracking-wider">
-                                Nonaktif
-                            </span>
-                            @endif
                         </td>
-                        <td class="py-4 px-5 text-right">
-                            <div class="flex items-center justify-end gap-1.5">
+                        <td class="py-3.5 px-5 text-right">
+                            <div class="inline-flex items-center gap-1.5">
                                 <button type="button"
                                     onclick="openEditModal(this)"
                                     data-id="{{ $user->id }}"
@@ -162,17 +136,21 @@
                                     data-role="{{ $user->role }}"
                                     data-group-id="{{ $user->technician_group_id ?? '' }}"
                                     data-active="{{ $user->is_active ? '1' : '0' }}"
-                                    class="min-h-[34px] min-w-[34px] p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:text-slate-400 dark:hover:text-emerald-400 dark:hover:bg-emerald-950/40 rounded-lg transition border border-transparent hover:border-emerald-200 dark:hover:border-emerald-800/40 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                                    title="Edit User">
-                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    aria-label="Edit user {{ $user->name }}"
+                                    class="min-h-[36px] min-w-[36px] flex items-center justify-center gn-btn-secondary">
+                                    <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
                                 </button>
 
                                 @if($user->id !== auth()->id())
                                 <form action="{{ route('users.destroy', $user->id) }}" method="POST" class="inline">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="button" onclick="confirmDeleteUser(this.form, '{{ addslashes($user->name) }}')" class="min-h-[34px] min-w-[34px] p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 rounded-lg transition border border-transparent hover:border-rose-200 dark:hover:border-rose-800/40 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-rose-400" title="Hapus User">
-                                        <i class="fa-solid fa-trash-can"></i>
+                                    <button type="button"
+                                        data-name="{{ $user->name }}"
+                                        onclick="confirmDeleteUser(this.form, this.dataset.name)"
+                                        aria-label="Hapus user {{ $user->name }}"
+                                        class="min-h-[36px] min-w-[36px] flex items-center justify-center gn-btn-secondary">
+                                        <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
                                     </button>
                                 </form>
                                 @endif
@@ -181,8 +159,8 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" class="py-8 text-center text-slate-500 dark:text-slate-400">
-                            Tidak ada data user ditemukan.
+                        <td colspan="5" class="py-10 text-center">
+                            <p class="font-semibold text-sm">Tidak ada data pengguna ditemukan.</p>
                         </td>
                     </tr>
                     @endforelse
@@ -190,225 +168,192 @@
             </table>
         </div>
 
-        <!-- Mobile Card List -->
-        <div class="block md:hidden divide-y divide-slate-200/80 dark:divide-slate-800">
+        <div class="block md:hidden divide-y" style="border-color: var(--gn-line);">
             @forelse($users as $user)
-            <div class="p-4 space-y-3">
+            <div class="p-4 space-y-3 text-xs">
                 <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 flex items-center justify-center font-bold text-sm border border-slate-200 dark:border-slate-700 shrink-0">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-sm shrink-0" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);">
                             {{ strtoupper(substr($user->name, 0, 1)) }}
                         </div>
-                        <div>
-                            <div class="font-semibold text-slate-900 dark:text-slate-100 text-sm">{{ $user->name }}</div>
-                            <div class="text-xs text-slate-400 dark:text-slate-500 break-all">{{ $user->email }}</div>
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm truncate">{{ $user->name }}</div>
+                            <div class="gn-muted break-all">{{ $user->email }}</div>
                         </div>
                     </div>
-                    <div>
-                        @if($user->is_active)
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40 uppercase tracking-wider">
-                            Aktif
-                        </span>
-                        @else
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/40 uppercase tracking-wider">
-                            Nonaktif
-                        </span>
-                        @endif
-                    </div>
+                    <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold shrink-0 {{ $user->is_active ? 'gn-status-close' : 'gn-status-danger' }}">
+                        {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
+                    </span>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-                    <div class="flex items-center gap-2">
-                        @if($user->role === 'admin')
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/80 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/40 uppercase tracking-wider">
-                            <i class="fa-solid fa-shield-halved mr-1"></i> Admin
-                        </span>
-                        @elseif($user->role === 'operator')
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200/80 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/40 uppercase tracking-wider">
-                            <i class="fa-solid fa-user-gear mr-1"></i> Operator
-                        </span>
-                        @else
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40 uppercase tracking-wider">
-                            <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Teknisi
-                        </span>
-                        @endif
+                <div class="flex flex-wrap items-center gap-2">
+                    @if($user->role === 'admin')
+                    <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);">Admin</span>
+                    @elseif($user->role === 'operator')
+                    <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-pending">Operator</span>
+                    @else
+                    <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-close">Teknisi</span>
+                    @endif
+                    @if($user->technicianGroup)
+                    <span class="px-2 py-0.5 rounded-md gn-surface-alt font-medium">{{ $user->technicianGroup->name }}</span>
+                    @endif
+                    @if($user->phone)
+                    <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $user->phone) }}" target="_blank" rel="noopener noreferrer" class="font-mono underline" style="color: var(--gn-navy-ink);">
+                        {{ $user->phone }}
+                    </a>
+                    @endif
+                </div>
 
-                        @if($user->phone)
-                        <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $user->phone) }}" target="_blank" class="min-h-[38px] px-2.5 py-1 rounded-xl text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400 font-mono text-xs flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 transition">
-                            <i class="fa-brands fa-whatsapp text-emerald-600 dark:text-emerald-400 text-sm"></i>
-                            <span>{{ $user->phone }}</span>
-                        </a>
-                        @endif
-                    </div>
-
-                    <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 pt-1">
+                    <button type="button"
+                        onclick="openEditModal(this)"
+                        data-id="{{ $user->id }}"
+                        data-name="{{ $user->name }}"
+                        data-email="{{ $user->email }}"
+                        data-phone="{{ $user->phone ?? '' }}"
+                        data-role="{{ $user->role }}"
+                        data-group-id="{{ $user->technician_group_id ?? '' }}"
+                        data-active="{{ $user->is_active ? '1' : '0' }}"
+                        class="flex-1 min-h-[44px] px-3 py-2 text-xs gn-btn-secondary">
+                        Edit Pengguna
+                    </button>
+                    @if($user->id !== auth()->id())
+                    <form action="{{ route('users.destroy', $user->id) }}" method="POST">
+                        @csrf
+                        @method('DELETE')
                         <button type="button"
-                            onclick="openEditModal(this)"
-                            data-id="{{ $user->id }}"
                             data-name="{{ $user->name }}"
-                            data-email="{{ $user->email }}"
-                            data-phone="{{ $user->phone ?? '' }}"
-                            data-role="{{ $user->role }}"
-                            data-group-id="{{ $user->technician_group_id ?? '' }}"
-                            data-active="{{ $user->is_active ? '1' : '0' }}"
-                            class="min-h-[38px] px-3 py-1.5 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-xl transition border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-center gap-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                            title="Edit User">
-                            <i class="fa-solid fa-pen-to-square"></i>
-                            <span>Edit</span>
+                            onclick="confirmDeleteUser(this.form, this.dataset.name)"
+                            aria-label="Hapus user {{ $user->name }}"
+                            class="min-h-[44px] min-w-[44px] flex items-center justify-center gn-btn-secondary">
+                            <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
                         </button>
-
-                        @if($user->id !== auth()->id())
-                        <form action="{{ route('users.destroy', $user->id) }}" method="POST" class="inline">
-                            @csrf
-                            @method('DELETE')
-                            <button type="button" onclick="confirmDeleteUser(this.form, '{{ addslashes($user->name) }}')" class="min-h-[38px] p-2 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl transition border border-rose-200 dark:border-rose-800/50 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-rose-400" title="Hapus User">
-                                <i class="fa-solid fa-trash-can"></i>
-                            </button>
-                        </form>
-                        @endif
-                    </div>
+                    </form>
+                    @endif
                 </div>
             </div>
             @empty
-            <div class="p-8 text-center text-slate-500 dark:text-slate-400 text-xs">
-                Tidak ada data user ditemukan.
-            </div>
+            <div class="p-8 text-center text-xs gn-muted">Tidak ada data pengguna ditemukan.</div>
             @endforelse
         </div>
 
         @if($users->hasPages())
-        <div class="p-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/60">
+        <div class="p-4 border-t" style="border-color: var(--gn-line);">
             {{ $users->links() }}
         </div>
         @endif
     </div>
 </div>
 
-<!-- Modal Create User -->
-<div id="createModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm hidden p-0 sm:p-4">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl w-full max-w-md max-h-[92vh] sm:max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4 transition-colors">
-        <div class="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3 sticky top-0 bg-white dark:bg-slate-900 z-10">
-            <h3 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-user-plus text-emerald-500"></i> Tambah User Baru
-            </h3>
-            <button onclick="closeCreateModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 dark:hover:text-white flex items-center justify-center transition-all border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400" aria-label="Tutup modal"><i class="fa-solid fa-xmark text-sm"></i></button>
+<div id="createModal" role="dialog" aria-modal="true" aria-labelledby="createUserTitle" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 hidden p-0 sm:p-4">
+    <div class="gn-surface rounded-b-none sm:rounded-xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--gn-line);">
+            <h2 id="createUserTitle" class="font-bold text-base">Tambah User Baru</h2>
+            <button type="button" onclick="closeCreateModal()" aria-label="Tutup modal tambah user" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
+            </button>
         </div>
 
-        <form action="{{ route('users.store') }}" method="POST" class="space-y-4">
+        <form action="{{ route('users.store') }}" method="POST" class="space-y-3.5">
             @csrf
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Nama Lengkap</label>
-                <input type="text" name="name" required class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="create_user_name" class="block text-xs font-semibold mb-1.5">Nama lengkap</label>
+                <input type="text" id="create_user_name" name="name" required class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Email</label>
-                <input type="email" name="email" required class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="create_user_email" class="block text-xs font-semibold mb-1.5">Email</label>
+                <input type="email" id="create_user_email" name="email" required class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">No WhatsApp / HP</label>
-                <input type="text" name="phone" placeholder="08123456789" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="create_user_phone" class="block text-xs font-semibold mb-1.5">No. WhatsApp / HP</label>
+                <input type="text" id="create_user_phone" name="phone" placeholder="08xxxxxxxxxx" class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Role / Peran</label>
-                <select name="role" required class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="create_user_role" class="block text-xs font-semibold mb-1.5">Peran</label>
+                <select id="create_user_role" name="role" required data-no-searchable class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
                     <option value="technician">Teknisi (Petugas Lapangan)</option>
                     <option value="operator">Operator (Helpdesk)</option>
-                    <option value="admin">Admin System</option>
+                    <option value="admin">Admin Sistem</option>
                 </select>
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Grup Teknisi (Khusus Teknisi)</label>
-                <select name="technician_group_id" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
-                    <option value="">-- Belum Masuk Grup (Independen) --</option>
+                <label for="create_user_group" class="block text-xs font-semibold mb-1.5">Grup teknisi</label>
+                <select id="create_user_group" name="technician_group_id" class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
+                    <option value="">Belum masuk grup</option>
                     @foreach($technicianGroups as $tg)
                     <option value="{{ $tg->id }}">{{ $tg->name }} ({{ $tg->code }})</option>
                     @endforeach
                 </select>
-                <span class="text-[10px] text-slate-400 mt-1 block">Notifikasi tiket teknisi ini akan masuk ke grup Telegram tim yang dipilih.</span>
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Password</label>
-                <input type="password" name="password" required minlength="6" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="create_user_password" class="block text-xs font-semibold mb-1.5">Kata sandi (minimal 8 karakter)</label>
+                <input type="password" id="create_user_password" name="password" required minlength="8" class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
             </div>
-
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-200/80 dark:border-slate-800">
-                <button type="button" onclick="closeCreateModal()" class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 text-xs font-medium border border-slate-200 dark:border-slate-700 transition-all focus:outline-none focus:ring-2 focus:ring-slate-400">Batal</button>
-                <button type="submit" class="min-h-[42px] px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-400">Simpan User</button>
+            <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t" style="border-color: var(--gn-line);">
+                <button type="button" onclick="closeCreateModal()" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">Batal</button>
+                <button type="submit" class="min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary">Simpan User</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Modal Edit User -->
-<div id="editModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm hidden p-0 sm:p-4">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl w-full max-w-md max-h-[92vh] sm:max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4 transition-colors">
-        <div class="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3 sticky top-0 bg-white dark:bg-slate-900 z-10">
-            <h3 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-pen-to-square text-emerald-500"></i> Edit Data User
-            </h3>
-            <button onclick="closeEditModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 dark:hover:text-white flex items-center justify-center transition-all border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400" aria-label="Tutup modal"><i class="fa-solid fa-xmark text-sm"></i></button>
+<div id="editModal" role="dialog" aria-modal="true" aria-labelledby="editUserTitle" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 hidden p-0 sm:p-4">
+    <div class="gn-surface rounded-b-none sm:rounded-xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--gn-line);">
+            <h2 id="editUserTitle" class="font-bold text-base">Edit Data User</h2>
+            <button type="button" onclick="closeEditModal()" aria-label="Tutup modal edit user" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
+            </button>
         </div>
 
-        <form id="editForm" method="POST" class="space-y-4">
+        <form id="editForm" method="POST" class="space-y-3.5">
             @csrf
             @method('PUT')
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Nama Lengkap</label>
-                <input type="text" name="name" id="edit_name" required class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="edit_name" class="block text-xs font-semibold mb-1.5">Nama lengkap</label>
+                <input type="text" name="name" id="edit_name" required class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Email</label>
-                <input type="email" name="email" id="edit_email" required class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="edit_email" class="block text-xs font-semibold mb-1.5">Email</label>
+                <input type="email" name="email" id="edit_email" required class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">No WhatsApp / HP</label>
-                <input type="text" name="phone" id="edit_phone" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="edit_phone" class="block text-xs font-semibold mb-1.5">No. WhatsApp / HP</label>
+                <input type="text" name="phone" id="edit_phone" class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
             </div>
-
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Role / Peran</label>
-                    <select name="role" id="edit_role" required class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                    <label for="edit_role" class="block text-xs font-semibold mb-1.5">Peran</label>
+                    <select name="role" id="edit_role" required data-no-searchable class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
                         <option value="technician">Teknisi</option>
                         <option value="operator">Operator</option>
                         <option value="admin">Admin</option>
                     </select>
                 </div>
-
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Status Akun</label>
-                    <select name="is_active" id="edit_is_active" required class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                    <label for="edit_is_active" class="block text-xs font-semibold mb-1.5">Status akun</label>
+                    <select name="is_active" id="edit_is_active" required data-no-searchable class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
                         <option value="1">Aktif</option>
                         <option value="0">Nonaktif</option>
                     </select>
                 </div>
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Grup Teknisi (Khusus Teknisi)</label>
-                <select name="technician_group_id" id="edit_technician_group_id" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
-                    <option value="">-- Belum Masuk Grup (Independen) --</option>
+                <label for="edit_technician_group_id" class="block text-xs font-semibold mb-1.5">Grup teknisi</label>
+                <select name="technician_group_id" id="edit_technician_group_id" class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
+                    <option value="">Belum masuk grup</option>
                     @foreach($technicianGroups as $tg)
                     <option value="{{ $tg->id }}">{{ $tg->name }} ({{ $tg->code }})</option>
                     @endforeach
                 </select>
             </div>
-
             <div>
-                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Ganti Password (Opsional)</label>
-                <input type="password" name="password" placeholder="Kosongkan jika tidak diubah" minlength="6" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-400/30">
+                <label for="edit_password" class="block text-xs font-semibold mb-1.5">Ganti kata sandi (opsional, min. 8 karakter)</label>
+                <input type="password" id="edit_password" name="password" placeholder="Kosongkan jika tidak diubah" minlength="8" class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
             </div>
-
-            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-200/80 dark:border-slate-800">
-                <button type="button" onclick="closeEditModal()" class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 text-xs font-medium border border-slate-200 dark:border-slate-700 transition-all focus:outline-none focus:ring-2 focus:ring-slate-400">Batal</button>
-                <button type="submit" class="min-h-[42px] px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-400">Simpan Perubahan</button>
+            <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t" style="border-color: var(--gn-line);">
+                <button type="button" onclick="closeEditModal()" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">Batal</button>
+                <button type="submit" class="min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary">Simpan Perubahan</button>
             </div>
         </form>
     </div>
@@ -431,22 +376,13 @@
     }
 
     function openEditModal(button) {
-        const id = button.dataset.id;
-        const name = button.dataset.name;
-        const email = button.dataset.email;
-        const phone = button.dataset.phone;
-        const role = button.dataset.role;
-        const groupId = button.dataset.groupId;
-        const isActive = button.dataset.active;
-
-        document.getElementById('editForm').action = "/users/" + id;
-        document.getElementById('edit_name').value = name;
-        document.getElementById('edit_email').value = email;
-        document.getElementById('edit_phone').value = phone || '';
-        document.getElementById('edit_role').value = role;
-        document.getElementById('edit_technician_group_id').value = groupId || '';
-        document.getElementById('edit_is_active').value = isActive;
-
+        document.getElementById('editForm').action = '/users/' + button.dataset.id;
+        document.getElementById('edit_name').value = button.dataset.name;
+        document.getElementById('edit_email').value = button.dataset.email;
+        document.getElementById('edit_phone').value = button.dataset.phone || '';
+        document.getElementById('edit_role').value = button.dataset.role;
+        document.getElementById('edit_technician_group_id').value = button.dataset.groupId || '';
+        document.getElementById('edit_is_active').value = button.dataset.active;
         document.getElementById('editModal').classList.remove('hidden');
     }
 
@@ -457,14 +393,12 @@
     function confirmDeleteUser(form, userName) {
         window.confirmAction({
             title: 'Hapus Akun Pengguna',
-            message: `Apakah Anda yakin ingin menghapus akun [${userName}]? Akses user ini ke sistem akan dicabut dan data dihapus permanen.`,
+            message: `Hapus akun ${userName}? Akses pengguna ke sistem akan dicabut secara permanen.`,
             confirmText: 'Ya, Hapus User',
-            confirmClass: 'bg-rose-600 hover:bg-rose-500 text-white',
+            confirmClass: 'gn-btn-danger',
             icon: 'fa-solid fa-user-xmark',
-            iconBg: 'bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400',
-            onConfirm: () => {
-                form.submit();
-            }
+            iconBg: 'gn-status-danger',
+            onConfirm: () => form.submit()
         });
     }
 </script>

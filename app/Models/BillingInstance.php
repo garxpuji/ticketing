@@ -24,11 +24,7 @@ class BillingInstance extends Model
         'is_active' => 'boolean',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization to prevent sensitive credential exposure.
-     *
-     * @var array<int, string>
-     */
+    /** @var array<int, string> */
     protected $hidden = [
         'api_key',
         'db_password',
@@ -38,9 +34,7 @@ class BillingInstance extends Model
         'db_database',
     ];
 
-    /**
-     * Decrypt database password upon retrieval, supporting fallback for unencrypted legacy values.
-     */
+    // Falls back to plaintext for legacy rows stored prior to encryption.
     public function getDbPasswordAttribute(?string $value): ?string
     {
         if (empty($value)) {
@@ -54,9 +48,6 @@ class BillingInstance extends Model
         }
     }
 
-    /**
-     * Automatically encrypt database password upon saving.
-     */
     public function setDbPasswordAttribute(?string $value): void
     {
         $this->attributes['db_password'] = !empty($value)
@@ -64,11 +55,7 @@ class BillingInstance extends Model
             : null;
     }
 
-    /**
-     * Dynamically configure and get a database connection for this billing instance.
-     *
-     * @return \Illuminate\Database\Connection|null
-     */
+    /** @return \Illuminate\Database\Connection|null */
     public function getDatabaseConnection()
     {
         if (empty($this->db_database)) {

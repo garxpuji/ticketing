@@ -6,7 +6,6 @@
     <link rel="stylesheet" href="{{ public_path('css/pdf.css') }}">
 </head>
 <body>
-    <!-- Header -->
     <table class="header-table">
         <tr>
             <td style="width: 70%;">
@@ -22,7 +21,6 @@
         </tr>
     </table>
 
-    <!-- Filter Metadata Summary -->
     <table class="meta-table">
         <tr>
             <td style="width: 22%;">
@@ -55,7 +53,6 @@
         </tr>
     </table>
 
-    <!-- Data Table -->
     <table class="data-table">
         <thead>
             <tr>
@@ -115,7 +112,6 @@
         </tbody>
     </table>
 
-    <!-- Footer -->
     <div class="footer">
         <table style="width: 100%;">
             <tr>

@@ -76,9 +76,6 @@ class TicketWebController extends Controller
         ));
     }
 
-    /**
-     * Store a new ticket created manually by admin/operator
-     */
     public function store(StoreTicketRequest $request): RedirectResponse
     {
         $user = Auth::user();
@@ -120,7 +117,6 @@ class TicketWebController extends Controller
             return $ticket;
         });
 
-        // Webhook callback to CI Billing Instance dispatched via Queue
         if ($ticket->billingInstance) {
             DispatchBillingWebhookJob::dispatch($ticket->billingInstance, [
                 'event'               => 'ticket_created',
@@ -139,15 +135,11 @@ class TicketWebController extends Controller
             ], $ticket->id);
         }
 
-        // Kirim Notifikasi ke Grup Telegram secara asinkron setelah response
         SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'ticket_created', $ticket->problem_description, $user);
 
         return back()->with('success', "Tiket {$ticketNumber} berhasil dibuat dan disinkronkan ke billing.");
     }
 
-    /**
-     * Display the specified ticket details.
-     */
     public function show(string|int $id): View
     {
         $user = Auth::user();
@@ -155,7 +147,6 @@ class TicketWebController extends Controller
         $ticket = Ticket::with(['billingInstance', 'assignedTechnician.technicianGroup', 'technicianGroup', 'timelines.user'])
             ->findOrFail($id);
 
-        // Security check for technician role
         if ($user->role === UserRole::Technician->value && $ticket->assigned_technician_id !== $user->id) {
             abort(403, 'Anda tidak memiliki akses ke tiket ini.');
         }
@@ -166,9 +157,6 @@ class TicketWebController extends Controller
         return view('tickets.show', compact('ticket', 'user', 'technicians', 'technicianGroups'));
     }
 
-    /**
-     * Assign a technician to the specified ticket.
-     */
     public function assignTechnician(Request $request, string|int $id): RedirectResponse
     {
         $user = Auth::user();
@@ -191,7 +179,6 @@ class TicketWebController extends Controller
         $technician = User::with('technicianGroup')->findOrFail($request->technician_id);
         $deviceInfo = $this->getClientDeviceInfo($request);
 
-        // Resolve group
         $assignedGroupId = $request->technician_group_id ?: $technician->technician_group_id;
         $groupName = $technician->technicianGroup?->name;
         $groupInfo = $groupName ? " [{$groupName}]" : '';
@@ -216,7 +203,6 @@ class TicketWebController extends Controller
             ]);
         });
 
-        // Webhook callback to CI Billing Instance via Queue
         if ($ticket->billingInstance) {
             DispatchBillingWebhookJob::dispatch($ticket->billingInstance, [
                 'event'            => 'technician_assigned',
@@ -230,15 +216,11 @@ class TicketWebController extends Controller
             ]);
         }
 
-        // Kirim Notifikasi ke Grup Telegram secara asinkron setelah response
         SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'technician_assigned', $remark, $user);
 
         return back()->with('success', "Tiket berhasil ditugaskan ke Teknisi {$technician->name}.");
     }
 
-    /**
-     * Update ticket status and trigger webhook callback.
-     */
     public function updateStatus(UpdateTicketStatusRequest $request, string|int $id): RedirectResponse
     {
         $user = Auth::user();
@@ -270,7 +252,6 @@ class TicketWebController extends Controller
             ]);
         });
 
-        // Webhook callback to CI Billing Instance via Queue
         if ($ticket->billingInstance) {
             DispatchBillingWebhookJob::dispatch($ticket->billingInstance, [
                 'event'            => 'status_updated',
@@ -284,15 +265,11 @@ class TicketWebController extends Controller
             ]);
         }
 
-        // Kirim Notifikasi ke Grup Telegram secara asinkron setelah response
         SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'status_updated', $validated['remark'], $user);
 
         return back()->with('success', 'Status tiket berhasil diperbarui & disinkronkan ke billing.');
     }
 
-    /**
-     * Get formatted client OS, IP address, and browser matching Billing reference
-     */
     protected function getClientDeviceInfo(Request $request): string
     {
         $ua = $request->userAgent() ?? '';
@@ -320,9 +297,6 @@ class TicketWebController extends Controller
         return "{$os} {$ip} {$browser}";
     }
 
-    /**
-     * Resolve the webhook callback URL for a billing instance
-     */
     private function resolveCallbackUrl(?BillingInstance $billingInstance): ?string
     {
         if (!$billingInstance) return null;
@@ -336,9 +310,6 @@ class TicketWebController extends Controller
         return $url;
     }
 
-    /**
-     * Dispatch cryptographically signed webhook callback to a billing instance
-     */
     protected function dispatchBillingWebhook(?BillingInstance $instance, array $payload): ?\Illuminate\Http\Client\Response
     {
         $callbackUrl = $this->resolveCallbackUrl($instance);

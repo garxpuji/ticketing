@@ -6,6 +6,7 @@ use App\Models\BillingInstance;
 use App\Models\Customer;
 use App\Models\Odp;
 use App\Models\User;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -13,11 +14,7 @@ use Illuminate\Support\Facades\Log;
 class OdpSyncService
 {
     /**
-     * Synchronize ODP master data across all active billing instances without requiring customer data.
-     *
-     * @param bool $fresh
      * @param callable|null $onProgress function(string $message, ?int $current, ?int $max)
-     * @return array
      */
     public function syncAll(bool $fresh = false, ?callable $onProgress = null): array
     {
@@ -35,7 +32,6 @@ class OdpSyncService
             $totalSynced += $count;
         }
 
-        // Post-sync global coordination: propagate surveyed coordinates and photos across shared physical boxes
         $this->propagatePhysicalBoxAttributes();
 
         return [
@@ -46,17 +42,8 @@ class OdpSyncService
         ];
     }
 
-    /**
-     * Synchronize ODP master data for a specific billing instance.
-     *
-     * @param BillingInstance $tenant
-     * @param bool $fresh
-     * @param callable|null $onProgress
-     * @return int
-     */
     public function syncTenant(BillingInstance $tenant, bool $fresh = false, ?callable $onProgress = null): int
     {
-        // 1. Try direct database connection first if configured
         if (!empty($tenant->db_database)) {
             try {
                 $conn = $tenant->getDatabaseConnection();
@@ -75,16 +62,11 @@ class OdpSyncService
             }
         }
 
-        // 2. Fallback to REST API /central/odps if direct DB is not accessible
         return $this->syncFromRestApi($tenant, $onProgress);
     }
 
-    /**
-     * Sync ODPs directly from CI3 billing database `m_odp` table.
-     */
-    protected function syncFromDirectDatabase(BillingInstance $tenant, $conn, bool $fresh, ?callable $onProgress): int
+    protected function syncFromDirectDatabase(BillingInstance $tenant, Connection $conn, bool $fresh, ?callable $onProgress): int
     {
-        // Check if m_odp table exists
         $hasTable = false;
         try {
             $tables = array_map(fn($t) => array_values((array)$t)[0], $conn->select("SHOW TABLES"));
@@ -104,7 +86,6 @@ class OdpSyncService
         }
 
         if ($fresh) {
-            // Safe fresh mode: clear ODPs if explicitly requested
             Odp::query()->delete();
         }
 
@@ -204,11 +185,9 @@ class OdpSyncService
                 $photoPath = $surveyedPhotos[$normalizedCode];
             }
 
-            // Total ports
             $totalPorts = !empty($row->total_port) ? (int)$row->total_port : 16;
             if ($totalPorts < 1) $totalPorts = 16;
 
-            // Notes
             $notesParts = [];
             if (!empty($row->remark) && trim($row->remark) !== '-') {
                 $notesParts[] = trim($row->remark);
@@ -221,7 +200,6 @@ class OdpSyncService
             }
             $notes = !empty($notesParts) ? implode(' | ', $notesParts) : ($existing?->notes ?? null);
 
-            // Calculate used ports across ALL connected customers in Central for this physical ODP
             $usedPorts = Customer::where(function ($q) use ($normalizedCode, $clean, $rawCode) {
                     $q->where('odp_name', $normalizedCode)
                       ->orWhere('odp_name', $clean)
@@ -263,9 +241,6 @@ class OdpSyncService
         return $processed;
     }
 
-    /**
-     * Fallback to sync via REST API /central/odps if available on CI3
-     */
     protected function syncFromRestApi(BillingInstance $tenant, ?callable $onProgress): int
     {
         if (empty($tenant->domain_url)) {
@@ -313,7 +288,6 @@ class OdpSyncService
                         }
                         $finalPhoto = !empty($photo) ? $photo : ($existingOdp?->photo_path ?? null);
 
-                        // Notes & Address
                         $notes = $odpItem['notes'] ?? $odpItem['remark'] ?? null;
                         $finalNotes = !empty($notes) ? $notes : ($existingOdp?->notes ?? null);
 
@@ -357,7 +331,6 @@ class OdpSyncService
      */
     protected function propagatePhysicalBoxAttributes(): void
     {
-        // 1. Propagate coordinates
         $coords = Odp::whereNotNull('latitude')
             ->where('latitude', '!=', '')
             ->where('latitude', '!=', '0')
@@ -378,7 +351,6 @@ class OdpSyncService
                 ]);
         }
 
-        // 2. Propagate photos
         $photos = Odp::whereNotNull('photo_path')
             ->where('photo_path', '!=', '')
             ->where('photo_path', '!=', '-')

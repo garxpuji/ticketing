@@ -32,17 +32,11 @@ class TicketExportController extends Controller
         return $query->latest();
     }
 
-    /**
-     * Retrieve tickets matching current filters and user role permissions.
-     */
     protected function getFilteredTickets(Request $request)
     {
         return $this->getFilteredTicketsQuery($request)->get();
     }
 
-    /**
-     * Export tickets to CSV with UTF-8 BOM for Microsoft Excel compatibility.
-     */
     public function exportCsv(Request $request)
     {
         $tickets = $this->getFilteredTicketsQuery($request)->cursor();
@@ -54,7 +48,6 @@ class TicketExportController extends Controller
             // Add UTF-8 BOM so Excel displays Indonesian characters/accents correctly
             fprintf($handle, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-            // CSV Header Row
             fputcsv($handle, [
                 'No',
                 'Tanggal Lapor',
@@ -71,7 +64,6 @@ class TicketExportController extends Controller
                 'Waktu Selesai'
             ]);
 
-            // Data Rows
             foreach ($tickets as $index => $ticket) {
                 $row = [
                     $index + 1,
@@ -114,9 +106,6 @@ class TicketExportController extends Controller
         return $response;
     }
 
-    /**
-     * Export tickets to formatted Excel (.xlsx) using PhpSpreadsheet.
-     */
     public function exportExcel(Request $request)
     {
         $tickets = $this->getFilteredTickets($request);
@@ -126,7 +115,6 @@ class TicketExportController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Daftar Tiket');
 
-        // Title Block
         $sheet->setCellValue('A1', 'CENTRAL TICKET SYSTEM - REKAPITULASI TIKET GANGGUAN');
         $sheet->mergeCells('A1:M1');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('1E3A8A'));
@@ -138,7 +126,6 @@ class TicketExportController extends Controller
         $sheet->mergeCells('A2:M2');
         $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(10)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('64748B'));
 
-        // Table Header
         $headers = [
             'A4' => 'No',
             'B4' => 'Tanggal Lapor',
@@ -159,7 +146,6 @@ class TicketExportController extends Controller
             $sheet->setCellValue($cell, $text);
         }
 
-        // Header Styling
         $headerStyle = [
             'font' => [
                 'bold' => true,
@@ -168,7 +154,7 @@ class TicketExportController extends Controller
             ],
             'fill' => [
                 'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => '1E3A8A'], // Deep Blue
+                'startColor' => ['rgb' => '1E3A8A'],
             ],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_CENTER,
@@ -184,7 +170,6 @@ class TicketExportController extends Controller
         $sheet->getStyle('A4:M4')->applyFromArray($headerStyle);
         $sheet->getRowDimension(4)->setRowHeight(26);
 
-        // Populate Data Rows
         $row = 5;
         foreach ($tickets as $index => $ticket) {
             $sheet->setCellValue('A' . $row, $index + 1);
@@ -201,14 +186,12 @@ class TicketExportController extends Controller
             $sheet->setCellValue('L' . $row, strtoupper($ticket->status));
             $sheet->setCellValue('M' . $row, $ticket->closed_at ? $ticket->closed_at->format('d/m/Y H:i') : '-');
 
-            // Row zebra background
             if ($row % 2 === 0) {
                 $sheet->getStyle('A' . $row . ':M' . $row)->getFill()
                     ->setFillType(Fill::FILL_SOLID)
                     ->getStartColor()->setRGB('F8FAFC');
             }
 
-            // Alignments
             $sheet->getStyle('A' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle('B' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle('C' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -217,7 +200,6 @@ class TicketExportController extends Controller
             $sheet->getStyle('L' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle('M' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-            // Status Badge Color
             $statusCell = 'L' . $row;
             if ($ticket->status === 'pending') {
                 $sheet->getStyle($statusCell)->getFont()->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('B45309'));
@@ -230,16 +212,13 @@ class TicketExportController extends Controller
             $row++;
         }
 
-        // Apply Borders to Entire Table
         $lastRow = max(5, $row - 1);
         $sheet->getStyle('A4:M' . $lastRow)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('CBD5E1');
 
-        // Auto-fit Column Widths
         foreach (range('A', 'M') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
-        // Stream output
         $response = new StreamedResponse(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
             $writer->save('php://output');
@@ -252,9 +231,6 @@ class TicketExportController extends Controller
         return $response;
     }
 
-    /**
-     * Export tickets to print-ready PDF using Barryvdh/DomPDF (A4 Landscape).
-     */
     public function exportPdf(Request $request)
     {
         $tickets = $this->getFilteredTickets($request);

@@ -1,11 +1,3 @@
-/**
- * Universal Searchable Dropdown (Live Search Combobox)
- * Central Ticketing System - Modern Tailwind & Dark Mode Compatible
- * 
- * Automatically enhances standard <select> elements into searchable comboboxes
- * while maintaining two-way data sync, form submission, validation, and event handling.
- */
-
 export class SearchableSelect {
     constructor(selectElement, options = {}) {
         this.select = selectElement;
@@ -28,7 +20,7 @@ export class SearchableSelect {
     init() {
         this.select.dataset.searchableEnhanced = 'true';
 
-        // 1. Visually hide native select without display:none so HTML5 validation & form submit still work
+        // Visually hide native select without display:none so form submission and validation stay active.
         this.select.style.position = 'absolute';
         this.select.style.width = '1px';
         this.select.style.height = '1px';
@@ -40,65 +32,64 @@ export class SearchableSelect {
         this.select.style.border = '0';
         this.select.tabIndex = -1;
 
-        // 2. Create Wrapper & Button according to original width
         const isFullWidth = this.select.classList.contains('w-full');
 
         this.wrapper = document.createElement('div');
-        this.wrapper.className = isFullWidth 
-            ? 'relative block w-full searchable-select-wrapper text-left' 
+        this.wrapper.className = isFullWidth
+            ? 'relative block w-full searchable-select-wrapper text-left'
             : 'relative inline-block searchable-select-wrapper text-left';
 
-        // Insert wrapper into DOM
         this.select.parentNode.insertBefore(this.wrapper, this.select);
         this.wrapper.appendChild(this.select);
 
-        // 3. Create Trigger Button
         this.btn = document.createElement('button');
         this.btn.type = 'button';
         this.btn.className = isFullWidth
-            ? 'searchable-select-btn flex items-center justify-between gap-2.5 w-full min-h-[40px] px-3.5 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 hover:border-emerald-500 hover:bg-white dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all cursor-pointer text-left shadow-xs'
-            : 'searchable-select-btn inline-flex items-center justify-between gap-2.5 min-w-[170px] min-h-[36px] px-3 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 hover:border-emerald-500 hover:bg-white dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all cursor-pointer text-left shadow-xs';
-        
+            ? 'searchable-select-btn gn-input flex items-center justify-between gap-2.5 w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 text-xs font-medium text-left transition-colors'
+            : 'searchable-select-btn gn-input inline-flex items-center justify-between gap-2.5 min-w-[170px] min-h-[44px] sm:min-h-[38px] px-3 py-1.5 text-xs font-medium text-left transition-colors';
+
         this.btn.setAttribute('aria-haspopup', 'listbox');
         this.btn.setAttribute('aria-expanded', 'false');
 
-        // Label span
         this.labelSpan = document.createElement('span');
-        this.labelSpan.className = 'truncate block font-semibold text-slate-800 dark:text-slate-200';
+        this.labelSpan.className = 'truncate block';
 
-        // Chevron icon
         this.chevron = document.createElement('i');
-        this.chevron.className = 'fa-solid fa-chevron-down text-[10px] text-slate-400 dark:text-slate-500 shrink-0 ml-1 transition-transform duration-200';
+        this.chevron.className = 'fa-solid fa-chevron-down text-[10px] gn-muted shrink-0 ml-1 transition-transform duration-150';
+        this.chevron.setAttribute('aria-hidden', 'true');
 
         this.btn.appendChild(this.labelSpan);
         this.btn.appendChild(this.chevron);
         this.wrapper.appendChild(this.btn);
 
-        // 4. Create Dropdown Panel
         this.panel = document.createElement('div');
-        this.panel.className = 'searchable-select-panel hidden absolute left-0 top-full mt-1.5 w-full min-w-[220px] max-w-[95vw] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl z-[99999] overflow-hidden';
+        this.panel.className = 'searchable-select-panel gn-surface hidden absolute left-0 top-full mt-1.5 w-full min-w-[220px] max-w-[95vw] shadow-xl z-[99999] overflow-hidden';
         this.panel.setAttribute('role', 'listbox');
 
-        // Search Header
         const searchHeader = document.createElement('div');
-        searchHeader.className = 'p-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800';
+        searchHeader.className = 'p-2 border-b';
+        searchHeader.style.backgroundColor = 'var(--gn-surface-alt)';
+        searchHeader.style.borderColor = 'var(--gn-line)';
 
         const searchRel = document.createElement('div');
         searchRel.className = 'relative flex items-center';
 
         const searchIcon = document.createElement('i');
-        searchIcon.className = 'fa-solid fa-magnifying-glass absolute left-2.5 text-slate-400 text-xs pointer-events-none';
+        searchIcon.className = 'fa-solid fa-magnifying-glass absolute left-2.5 gn-muted text-xs pointer-events-none';
+        searchIcon.setAttribute('aria-hidden', 'true');
 
         this.searchInput = document.createElement('input');
         this.searchInput.type = 'text';
         this.searchInput.autocomplete = 'off';
         this.searchInput.placeholder = this.options.placeholder;
-        this.searchInput.className = 'w-full pl-7 pr-7 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500';
+        this.searchInput.setAttribute('aria-label', this.options.placeholder);
+        this.searchInput.className = 'w-full pl-7 pr-7 py-1.5 min-h-[36px] gn-input text-xs font-medium';
 
         this.clearBtn = document.createElement('button');
         this.clearBtn.type = 'button';
-        this.clearBtn.className = 'hidden absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs p-1 cursor-pointer';
-        this.clearBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+        this.clearBtn.setAttribute('aria-label', 'Bersihkan pencarian');
+        this.clearBtn.className = 'hidden absolute right-2 gn-muted text-xs p-1';
+        this.clearBtn.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
 
         searchRel.appendChild(searchIcon);
         searchRel.appendChild(this.searchInput);
@@ -106,31 +97,30 @@ export class SearchableSelect {
         searchHeader.appendChild(searchRel);
         this.panel.appendChild(searchHeader);
 
-        // Options List Container
         this.optionsList = document.createElement('div');
-        this.optionsList.className = `options-list ${this.options.maxHeight} overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 py-1`;
+        this.optionsList.className = `options-list ${this.options.maxHeight} overflow-y-auto py-1`;
         this.panel.appendChild(this.optionsList);
 
-        // Empty state message
         this.emptyState = document.createElement('div');
-        this.emptyState.className = 'hidden px-4 py-3 text-center text-xs text-slate-400 dark:text-slate-500 italic';
-        this.emptyState.innerHTML = `<i class="fa-solid fa-magnifying-glass text-[11px] mr-1.5 opacity-60"></i> ${this.options.emptyText}`;
+        this.emptyState.className = 'hidden px-4 py-3 text-center text-xs gn-muted';
+        this.emptyState.textContent = this.options.emptyText;
         this.panel.appendChild(this.emptyState);
 
         this.wrapper.appendChild(this.panel);
 
-        // 5. Populate Options
         this.renderOptions();
         this.updateButtonLabel();
-
-        // 6. Bind Event Listeners
         this.bindEvents();
-
-        // 7. Setup Interception for programmatic value changes
         this.interceptValueChanges();
-
-        // 8. Observe dynamic option additions (e.g. AJAX / fetch)
         this.observeDOM();
+    }
+
+    styleOptionRow(row, isSelected) {
+        row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        row.className = 'option-row px-3 py-2 flex items-center justify-between text-xs transition-colors';
+        row.style.backgroundColor = isSelected ? 'var(--gn-navy-tint)' : 'transparent';
+        row.style.color = isSelected ? 'var(--gn-navy-ink)' : 'var(--gn-ink)';
+        row.style.fontWeight = isSelected ? '700' : '500';
     }
 
     renderOptions() {
@@ -142,23 +132,39 @@ export class SearchableSelect {
             const isSelected = opt.selected;
             const text = opt.textContent.trim() || opt.value || '(Kosong)';
 
-            row.className = `option-row px-3 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors ${
-                isSelected 
-                    ? 'bg-emerald-50/70 dark:bg-emerald-950/40 font-bold text-emerald-700 dark:text-emerald-400' 
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-slate-800'
-            } ${opt.disabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}`;
-            
+            this.styleOptionRow(row, isSelected);
+            if (opt.disabled) {
+                row.style.opacity = '0.5';
+                row.style.pointerEvents = 'none';
+            }
+
             row.dataset.index = idx;
             row.dataset.value = opt.value;
             row.dataset.search = (text + ' ' + opt.value).toLowerCase();
             row.setAttribute('role', 'option');
-            row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
 
-            row.innerHTML = `
-                <span class="truncate pr-2">${text}</span>
-                ${isSelected ? '<i class="fa-solid fa-check text-emerald-600 dark:text-emerald-400 text-xs shrink-0 checkmark-icon"></i>' : ''}
-            `;
+            const span = document.createElement('span');
+            span.className = 'truncate pr-2';
+            span.textContent = text;
+            row.appendChild(span);
 
+            if (isSelected) {
+                const check = document.createElement('i');
+                check.className = 'fa-solid fa-check text-xs shrink-0 checkmark-icon';
+                check.setAttribute('aria-hidden', 'true');
+                row.appendChild(check);
+            }
+
+            row.addEventListener('mouseenter', () => {
+                if (row.getAttribute('aria-selected') !== 'true') {
+                    row.style.backgroundColor = 'var(--gn-surface-alt)';
+                }
+            });
+            row.addEventListener('mouseleave', () => {
+                if (row.getAttribute('aria-selected') !== 'true') {
+                    row.style.backgroundColor = 'transparent';
+                }
+            });
             row.addEventListener('click', (e) => {
                 e.stopPropagation();
                 if (opt.disabled) return;
@@ -182,33 +188,13 @@ export class SearchableSelect {
 
     selectOptionByIndex(idx) {
         if (idx < 0 || idx >= this.select.options.length) return;
-        
+
         const option = this.select.options[idx];
         if (option.disabled) return;
 
         this.select.selectedIndex = idx;
-        this.updateButtonLabel();
+        this.syncFromSelect();
 
-        // Update UI highlights
-        const rows = this.optionsList.querySelectorAll('.option-row');
-        rows.forEach((row, rIdx) => {
-            const isMatch = rIdx === idx;
-            row.setAttribute('aria-selected', isMatch ? 'true' : 'false');
-            if (isMatch) {
-                row.className = 'option-row px-3 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors bg-emerald-50/70 dark:bg-emerald-950/40 font-bold text-emerald-700 dark:text-emerald-400';
-                if (!row.querySelector('.checkmark-icon')) {
-                    const check = document.createElement('i');
-                    check.className = 'fa-solid fa-check text-emerald-600 dark:text-emerald-400 text-xs shrink-0 checkmark-icon';
-                    row.appendChild(check);
-                }
-            } else {
-                row.className = 'option-row px-3 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-slate-800';
-                const check = row.querySelector('.checkmark-icon');
-                if (check) check.remove();
-            }
-        });
-
-        // Trigger change events for native listeners (including onchange="this.form.submit()")
         this.select.dispatchEvent(new Event('change', { bubbles: true }));
         this.select.dispatchEvent(new Event('input', { bubbles: true }));
 
@@ -230,18 +216,15 @@ export class SearchableSelect {
         const rows = this.optionsList.querySelectorAll('.option-row');
         rows.forEach((row, rIdx) => {
             const isMatch = rIdx === selectedIdx;
-            row.setAttribute('aria-selected', isMatch ? 'true' : 'false');
-            if (isMatch) {
-                row.className = 'option-row px-3 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors bg-emerald-50/70 dark:bg-emerald-950/40 font-bold text-emerald-700 dark:text-emerald-400';
-                if (!row.querySelector('.checkmark-icon')) {
-                    const check = document.createElement('i');
-                    check.className = 'fa-solid fa-check text-emerald-600 dark:text-emerald-400 text-xs shrink-0 checkmark-icon';
-                    row.appendChild(check);
-                }
-            } else {
-                row.className = 'option-row px-3 py-2 flex items-center justify-between text-xs cursor-pointer transition-colors text-slate-700 dark:text-slate-300 hover:bg-emerald-50/50 dark:hover:bg-slate-800';
-                const check = row.querySelector('.checkmark-icon');
-                if (check) check.remove();
+            this.styleOptionRow(row, isMatch);
+            const existingCheck = row.querySelector('.checkmark-icon');
+            if (isMatch && !existingCheck) {
+                const check = document.createElement('i');
+                check.className = 'fa-solid fa-check text-xs shrink-0 checkmark-icon';
+                check.setAttribute('aria-hidden', 'true');
+                row.appendChild(check);
+            } else if (!isMatch && existingCheck) {
+                existingCheck.remove();
             }
         });
     }
@@ -249,7 +232,6 @@ export class SearchableSelect {
     open() {
         if (this.isOpen) return;
 
-        // Close other open searchable dropdowns
         document.querySelectorAll('.searchable-select-panel:not(.hidden)').forEach(p => {
             p.classList.add('hidden');
             const otherWrapper = p.closest('.searchable-select-wrapper');
@@ -266,14 +248,12 @@ export class SearchableSelect {
         this.chevron.style.transform = 'rotate(180deg)';
         this.isOpen = true;
 
-        // Smart Flip Detection (if near bottom of screen or container)
         if (this.options.autoFlip) {
             const rect = this.wrapper.getBoundingClientRect();
-            const panelHeight = 280;
             const spaceBelow = window.innerHeight - rect.bottom;
             const spaceAbove = rect.top;
 
-            if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
+            if (spaceBelow < 280 && spaceAbove > spaceBelow) {
                 this.panel.classList.remove('top-full', 'mt-1.5');
                 this.panel.classList.add('bottom-full', 'mb-1.5');
             } else {
@@ -282,12 +262,10 @@ export class SearchableSelect {
             }
         }
 
-        // Reset search & focus
         this.searchInput.value = '';
         this.filterOptions('');
-        setTimeout(() => this.searchInput.focus(), 50);
+        setTimeout(() => this.searchInput.focus(), 40);
 
-        // Scroll selected option into view
         const selectedRow = this.optionsList.querySelector('[aria-selected="true"]');
         if (selectedRow) {
             selectedRow.scrollIntoView({ block: 'nearest' });
@@ -318,11 +296,7 @@ export class SearchableSelect {
         let matchCount = 0;
 
         if (this.clearBtn) {
-            if (q.length > 0) {
-                this.clearBtn.classList.remove('hidden');
-            } else {
-                this.clearBtn.classList.add('hidden');
-            }
+            this.clearBtn.classList.toggle('hidden', q.length === 0);
         }
 
         rows.forEach(row => {
@@ -335,27 +309,21 @@ export class SearchableSelect {
             }
         });
 
-        if (matchCount === 0) {
-            this.emptyState.classList.remove('hidden');
-        } else {
-            this.emptyState.classList.add('hidden');
-        }
+        this.emptyState.classList.toggle('hidden', matchCount > 0);
     }
 
     bindEvents() {
-        // Toggle on button click
         this.btn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
             this.toggle();
         });
 
-        // Search input
         this.searchInput.addEventListener('input', (e) => {
             this.filterOptions(e.target.value);
+            this.focusedOptionIndex = -1;
         });
 
-        // Clear search button
         this.clearBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             this.searchInput.value = '';
@@ -363,50 +331,23 @@ export class SearchableSelect {
             this.searchInput.focus();
         });
 
-        // Keyboard Navigation
         this.searchInput.addEventListener('keydown', (e) => {
             const visibleRows = Array.from(this.optionsList.querySelectorAll('.option-row')).filter(r => r.style.display !== 'none');
 
-            if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (visibleRows.length > 0) {
-                    this.focusedOptionIndex = 0;
-                    this.highlightRow(visibleRows[0]);
-                }
-            } else if (e.key === 'Enter') {
-                e.preventDefault();
-                if (visibleRows.length === 1) {
-                    const idx = parseInt(visibleRows[0].dataset.index, 10);
-                    this.selectOptionByIndex(idx);
-                } else if (this.focusedOptionIndex >= 0 && visibleRows[this.focusedOptionIndex]) {
-                    const idx = parseInt(visibleRows[this.focusedOptionIndex].dataset.index, 10);
-                    this.selectOptionByIndex(idx);
-                }
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                this.close();
-                this.btn.focus();
-            }
-        });
-
-        // Keyboard navigation while focused on options list
-        this.optionsList.addEventListener('keydown', (e) => {
-            const visibleRows = Array.from(this.optionsList.querySelectorAll('.option-row')).filter(r => r.style.display !== 'none');
-            if (visibleRows.length === 0) return;
-
-            if (e.key === 'ArrowDown') {
+            if (e.key === 'ArrowDown' && visibleRows.length > 0) {
                 e.preventDefault();
                 this.focusedOptionIndex = Math.min(this.focusedOptionIndex + 1, visibleRows.length - 1);
                 this.highlightRow(visibleRows[this.focusedOptionIndex]);
-            } else if (e.key === 'ArrowUp') {
+            } else if (e.key === 'ArrowUp' && visibleRows.length > 0) {
                 e.preventDefault();
                 this.focusedOptionIndex = Math.max(this.focusedOptionIndex - 1, 0);
                 this.highlightRow(visibleRows[this.focusedOptionIndex]);
             } else if (e.key === 'Enter') {
                 e.preventDefault();
-                if (this.focusedOptionIndex >= 0 && visibleRows[this.focusedOptionIndex]) {
-                    const idx = parseInt(visibleRows[this.focusedOptionIndex].dataset.index, 10);
-                    this.selectOptionByIndex(idx);
+                if (visibleRows.length === 1) {
+                    this.selectOptionByIndex(parseInt(visibleRows[0].dataset.index, 10));
+                } else if (this.focusedOptionIndex >= 0 && visibleRows[this.focusedOptionIndex]) {
+                    this.selectOptionByIndex(parseInt(visibleRows[this.focusedOptionIndex].dataset.index, 10));
                 }
             } else if (e.key === 'Escape') {
                 e.preventDefault();
@@ -415,14 +356,12 @@ export class SearchableSelect {
             }
         });
 
-        // Close on click outside
         document.addEventListener('click', (e) => {
             if (!this.wrapper.contains(e.target)) {
                 this.close();
             }
         });
 
-        // Native select change event listener
         this.select.addEventListener('change', () => {
             this.syncFromSelect();
         });
@@ -430,13 +369,15 @@ export class SearchableSelect {
 
     highlightRow(row) {
         if (!row) return;
-        this.optionsList.querySelectorAll('.option-row').forEach(r => r.classList.remove('ring-1', 'ring-emerald-500'));
-        row.classList.add('ring-1', 'ring-emerald-500');
+        this.optionsList.querySelectorAll('.option-row').forEach(r => {
+            r.style.outline = '';
+        });
+        row.style.outline = '2px solid var(--gn-focus)';
+        row.style.outlineOffset = '-2px';
         row.scrollIntoView({ block: 'nearest' });
     }
 
     interceptValueChanges() {
-        // Intercept programmatic select.value assignment
         const select = this.select;
         const self = this;
         const originalDescriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
@@ -456,7 +397,6 @@ export class SearchableSelect {
     }
 
     observeDOM() {
-        // Observe changes to <select> children (e.g. if options are dynamically populated via JS)
         const observer = new MutationObserver(() => {
             this.renderOptions();
         });
@@ -468,21 +408,14 @@ export class SearchableSelect {
     }
 }
 
-/**
- * Global Initialization Helper
- */
 export function initSearchableSelects(scope = document) {
-    const selector = 'select:not([data-no-searchable]):not([multiple])';
-    const selects = scope.querySelectorAll(selector);
-
+    const selects = scope.querySelectorAll('select:not([data-no-searchable]):not([multiple])');
     selects.forEach(select => {
-        // Skip template clones or hidden system elements if marked
         if (select.dataset.searchableEnhanced === 'true') return;
         new SearchableSelect(select);
     });
 }
 
-// Global window registration
 if (typeof window !== 'undefined') {
     window.SearchableSelect = SearchableSelect;
     window.initSearchableSelects = initSearchableSelects;
