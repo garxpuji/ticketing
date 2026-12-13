@@ -318,7 +318,7 @@ sudo chown -R $USER:$USER /var/www/central-ticketing
 cd /var/www
 
 # 3. Clone repositori proyek
-git clone https://github.com/tegar78/central-ticketing.git central-ticketing
+git clone https://github.com/garxpuji/ticketing.git central-ticketing
 
 # 4. Masuk ke dalam direktori proyek
 cd /var/www/central-ticketing
@@ -326,7 +326,7 @@ cd /var/www/central-ticketing
 
 > **Jika Repositori Private:** Gunakan GitHub Personal Access Token (PAT):
 > ```bash
-> git clone https://TOKEN_ANDA@github.com/tegar78/central-ticketing.git central-ticketing
+> git clone https://TOKEN_ANDA@github.com/garxpuji/ticketing.git central-ticketing
 > ```
 
 ---
@@ -363,11 +363,18 @@ DB_PASSWORD=PasswordSuperAman84!
 # DRIVER SESSION, QUEUE & CACHE
 SESSION_DRIVER=database
 SESSION_LIFETIME=120
+# Set true setelah SSL/HTTPS aktif (gunakan false sementara jika masih HTTP)
 SESSION_SECURE_COOKIE=true
 QUEUE_CONNECTION=database
 CACHE_STORE=database
 
-# SHARED API KEY BILLING GAYUH (Git-Safe, disimpan di .env server produksi)
+# NOTIFIKASI TELEGRAM (Opsional)
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_GROUP_CHAT_ID=
+TELEGRAM_VERIFY_SSL=true
+
+# VERIFIKASI TLS & SHARED API KEY BILLING GAYUH (Git-Safe, disimpan di .env server produksi)
+BILLING_VERIFY_SSL=true
 BILLING_SHARED_KEY=ganti_dengan_shared_key_rahasia_anda
 ```
 
@@ -389,8 +396,9 @@ php artisan key:generate --force
 # 3. Buat symlink storage publik
 php artisan storage:link
 
-# 4. Pasang modul npm dan build aset frontend menggunakan Vite
-npm install --ignore-scripts
+# 4. Pastikan tidak ada file public/hot, pasang modul npm, lalu build aset frontend via Vite
+rm -f public/hot
+npm ci
 npm run build
 ```
 
@@ -405,7 +413,7 @@ Jalankan skrip migrasi tabel dan sinkronisasi data ODP:
 php artisan migrate --force
 
 # 2. Jalankan seeder akun bawaan & tenant billing instance
-# Akun default: admin@central.local / password
+# Akun default: admin@central.local / password (WAJIB segera ganti password setelah login!)
 php artisan db:seed --force
 
 # 3. Pilihan Inisialisasi Data ODP:
@@ -676,10 +684,13 @@ php artisan event:cache
   ```
 
 ### 4. Tampilan CSS Tidak Beraturan / Blank Putih
+- **Penyebab:** File `public/hot` tertinggal di server atau aset Vite belum di-build.
 - **Solusi:**
-  Build ulang aset Vite:
+  Hapus `public/hot` dan build ulang aset Vite:
   ```bash
   cd /var/www/central-ticketing
+  rm -f public/hot
+  npm ci
   npm run build
   php artisan view:clear
   ```
@@ -706,9 +717,10 @@ php artisan down
 # 3. Ambil kode terbaru dari GitHub
 git pull origin main
 
-# 4. Perbarui dependensi dan build aset jika ada perubahan
+# 4. Perbarui dependensi dan build aset produksi
 composer install --no-dev --optimize-autoloader
-npm install --ignore-scripts
+rm -f public/hot
+npm ci
 npm run build
 
 # 5. Jalankan migrasi database baru
@@ -716,11 +728,12 @@ php artisan migrate --force
 
 # 6. Bersihkan dan kompilasi ulang cache produksi
 php artisan optimize:clear
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+php artisan optimize
 
-# 7. Restart background queue worker
+# 7. Pastikan permission storage/cache & restart background queue worker
+sudo chown -R www-data:www-data storage bootstrap/cache
+sudo chmod -R 775 storage bootstrap/cache
+php artisan queue:restart
 sudo supervisorctl restart central-ticketing-worker:*
 
 # 8. Nonaktifkan mode maintenance

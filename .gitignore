@@ -1,9 +1,7 @@
 # Environment & Secret Keys
 .env
-.env.backup
-.env.production
-.env.*.local
 .env.*
+!.env.example
 auth.json
 *.pem
 *.key
@@ -19,9 +17,11 @@ composer.phar
 /public/hot
 /public/storage
 /public/fonts-manifest.dev.json
+/.vite
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
 # Framework Caches & Storage
 /bootstrap/cache/*
@@ -37,6 +37,7 @@ yarn-error.log*
 /storage/logs/*
 !/storage/logs/.gitignore
 /storage/pail
+/storage/debugbar
 
 # Database Backups & SQLite
 /storage/app/backups/*
@@ -50,15 +51,20 @@ yarn-error.log*
 *.dump
 *.sqlite
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 
-# General Logs
+# General Logs & Temp Files
 *.log
+*.bak
+*.tmp
 
-# Unit Tests & Cache
+# Unit Tests & Coverage
 .phpunit.result.cache
 /.phpunit.cache
+/coverage
 
-# IDEs, OS & Editor Files
+# IDEs, AI Agents, Scratch & OS Files
 .DS_Store
 Thumbs.db
 ehthumbs.db
@@ -72,8 +78,11 @@ desktop.ini
 /.nova
 /.cursor/
 /.codex
+/.claude
+/.gemini
 /.agent
 /.agents
+/.codegraph
 /scratch
 /antislop.md
 .phpactor.json
