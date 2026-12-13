@@ -3,26 +3,46 @@
 @section('title', 'Direktori Tiket')
 
 @section('content')
+@php
+    $pillBaseQuery = array_filter(
+        request()->except(['status', 'page']),
+        static fn ($value): bool => $value !== null && $value !== ''
+    );
+    $activePeriod = $dateFilter['period'] ?? '';
+    $dateInputs = $dateFilter['inputs'] ?? [
+        'date' => now()->format('Y-m-d'),
+        'week_date' => now()->format('Y-m-d'),
+        'month' => (int) now()->format('n'),
+        'year' => (int) now()->format('Y'),
+        'date_from' => '',
+        'date_to' => '',
+    ];
+    $isDateActive = (bool) ($dateFilter['is_active'] ?? false);
+    $dateLabel = $dateFilter['label'] ?? null;
+    $dateError = $dateFilter['error'] ?? null;
+    $hasAnyFilter = $isDateActive
+        || request()->filled('search')
+        || request()->filled('status')
+        || request()->filled('billing_instance_id')
+        || request()->filled('technician_id')
+        || request()->filled('technician_group_id');
+@endphp
 <div class="space-y-6">
-    <!-- Header Banner -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden transition-colors">
-        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-transparent"></div>
+        <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-600 via-teal-600 to-transparent"></div>
         <div>
-            <div class="flex items-center gap-2 mb-1">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-                    @if($user->role === 'technician')
-                    Daftar Penugasan Teknisi
-                    @else
-                    Pusat Manajemen Tiket
-                    @endif
-                </span>
-            </div>
+            <p class="text-xs font-semibold text-emerald-800 dark:text-emerald-300 mb-1">
+                @if($user->role === 'technician')
+                Daftar penugasan teknisi
+                @else
+                Pusat manajemen tiket
+                @endif
+            </p>
             <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-                <i class="fa-solid fa-list-check text-emerald-600 dark:text-emerald-400 text-lg"></i>
+                <i class="fa-solid fa-list-check text-emerald-700 dark:text-emerald-400 text-lg" aria-hidden="true"></i>
                 <span>Direktori Tiket Gangguan</span>
             </h1>
-            <p class="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1">
+            <p class="text-slate-600 dark:text-slate-300 text-xs sm:text-sm mt-1">
                 @if($user->role === 'technician')
                 Menampilkan tiket gangguan yang ditugaskan kepada Anda ({{ $user->name }}).
                 @else
@@ -33,133 +53,347 @@
 
         <div class="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
             <a href="{{ route('dashboard') }}"
-                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 font-semibold text-xs sm:text-sm rounded-xl transition-all border border-slate-200/60 dark:border-slate-700">
-                <i class="fa-solid fa-chart-pie text-xs"></i>
+                class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:active:bg-slate-600 dark:text-slate-100 font-semibold text-xs sm:text-sm rounded-xl transition-colors border border-slate-500/50 dark:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900">
+                <i class="fa-solid fa-chart-pie text-xs" aria-hidden="true"></i>
                 <span>Dashboard & Statistik</span>
             </a>
 
             @if(in_array($user->role, ['admin', 'operator']))
             <button type="button" onclick="document.getElementById('createTicketModal').classList.remove('hidden')"
-                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-md shadow-emerald-600/25 transition-all hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-emerald-400">
-                <i class="fa-solid fa-plus text-xs"></i>
+                class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900">
+                <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
                 <span>Tambah Tiket Baru</span>
             </button>
             @endif
         </div>
     </div>
 
-    <!-- Quick Status Pill Navigation -->
-    <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-        <a href="{{ route('tickets.index') }}"
-            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all {{ !request()->has('status') ? 'bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 text-emerald-700 dark:text-emerald-300 shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-emerald-500 hover:text-emerald-600' }}">
-            <i class="fa-solid fa-ticket text-xs"></i>
+    <div class="flex items-center gap-2 flex-wrap">
+        <a href="{{ route('tickets.index', $pillBaseQuery) }}"
+            aria-current="{{ !request()->filled('status') ? 'page' : 'false' }}"
+            class="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950 {{ !request()->filled('status') ? 'bg-emerald-50 dark:bg-emerald-950 border-2 border-emerald-700 dark:border-emerald-400 text-emerald-900 dark:text-emerald-200 shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-500/60 dark:border-slate-500 text-slate-700 dark:text-slate-200 hover:border-emerald-700 dark:hover:border-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-200 active:bg-slate-100 dark:active:bg-slate-800' }}">
+            <i class="fa-solid fa-ticket text-xs" aria-hidden="true"></i>
             <span>Semua Tiket</span>
-            <span class="px-1.5 py-0.5 {{ !request()->has('status') ? 'bg-emerald-200 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300' }} rounded-md text-[10px] font-bold">{{ number_format($totalCount) }}</span>
+            <span class="px-1.5 py-0.5 {{ !request()->filled('status') ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-100' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' }} rounded-md text-[11px] font-bold">{{ number_format($totalCount) }}</span>
         </a>
 
-        <a href="{{ route('tickets.index', ['status' => 'pending']) }}"
-            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all {{ request('status') === 'pending' ? 'bg-sky-50 dark:bg-sky-950/40 border-2 border-sky-500 text-sky-700 dark:text-sky-300 shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-sky-500 hover:text-sky-600' }}">
-            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+        <a href="{{ route('tickets.index', array_merge($pillBaseQuery, ['status' => 'pending'])) }}"
+            aria-current="{{ request('status') === 'pending' ? 'page' : 'false' }}"
+            class="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950 {{ request('status') === 'pending' ? 'bg-sky-50 dark:bg-sky-950 border-2 border-sky-700 dark:border-sky-400 text-sky-900 dark:text-sky-200 shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-500/60 dark:border-slate-500 text-slate-700 dark:text-slate-200 hover:border-sky-700 dark:hover:border-sky-400 hover:text-sky-800 dark:hover:text-sky-200 active:bg-slate-100 dark:active:bg-slate-800' }}">
+            <span class="w-2 h-2 rounded-full bg-sky-600 dark:bg-sky-400" aria-hidden="true"></span>
             <span>Pending</span>
-            <span class="px-1.5 py-0.5 {{ request('status') === 'pending' ? 'bg-sky-200 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300' }} rounded-md text-[10px] font-bold">{{ number_format($pendingCount) }}</span>
+            <span class="px-1.5 py-0.5 {{ request('status') === 'pending' ? 'bg-sky-100 dark:bg-sky-900 text-sky-900 dark:text-sky-100' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' }} rounded-md text-[11px] font-bold">{{ number_format($pendingCount) }}</span>
         </a>
 
-        <a href="{{ route('tickets.index', ['status' => 'process']) }}"
-            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all {{ request('status') === 'process' ? 'bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-500 text-amber-700 dark:text-amber-300 shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-amber-500 hover:text-amber-600' }}">
-            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <a href="{{ route('tickets.index', array_merge($pillBaseQuery, ['status' => 'process'])) }}"
+            aria-current="{{ request('status') === 'process' ? 'page' : 'false' }}"
+            class="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950 {{ request('status') === 'process' ? 'bg-amber-50 dark:bg-amber-950 border-2 border-amber-700 dark:border-amber-400 text-amber-900 dark:text-amber-200 shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-500/60 dark:border-slate-500 text-slate-700 dark:text-slate-200 hover:border-amber-700 dark:hover:border-amber-400 hover:text-amber-800 dark:hover:text-amber-200 active:bg-slate-100 dark:active:bg-slate-800' }}">
+            <span class="w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400" aria-hidden="true"></span>
             <span>Dalam Proses</span>
-            <span class="px-1.5 py-0.5 {{ request('status') === 'process' ? 'bg-amber-200 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300' }} rounded-md text-[10px] font-bold">{{ number_format($processCount) }}</span>
+            <span class="px-1.5 py-0.5 {{ request('status') === 'process' ? 'bg-amber-100 dark:bg-amber-900 text-amber-900 dark:text-amber-100' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' }} rounded-md text-[11px] font-bold">{{ number_format($processCount) }}</span>
         </a>
 
-        <a href="{{ route('tickets.index', ['status' => 'close']) }}"
-            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all {{ request('status') === 'close' ? 'bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 text-emerald-700 dark:text-emerald-300 shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-emerald-500 hover:text-emerald-600' }}">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <a href="{{ route('tickets.index', array_merge($pillBaseQuery, ['status' => 'close'])) }}"
+            aria-current="{{ request('status') === 'close' ? 'page' : 'false' }}"
+            class="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950 {{ request('status') === 'close' ? 'bg-emerald-50 dark:bg-emerald-950 border-2 border-emerald-700 dark:border-emerald-400 text-emerald-900 dark:text-emerald-200 shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-500/60 dark:border-slate-500 text-slate-700 dark:text-slate-200 hover:border-emerald-700 dark:hover:border-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-200 active:bg-slate-100 dark:active:bg-slate-800' }}">
+            <span class="w-2 h-2 rounded-full bg-emerald-700 dark:bg-emerald-400" aria-hidden="true"></span>
             <span>Selesai</span>
-            <span class="px-1.5 py-0.5 {{ request('status') === 'close' ? 'bg-emerald-200 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300' }} rounded-md text-[10px] font-bold">{{ number_format($closeCount) }}</span>
+            <span class="px-1.5 py-0.5 {{ request('status') === 'close' ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-100' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' }} rounded-md text-[11px] font-bold">{{ number_format($closeCount) }}</span>
         </a>
     </div>
 
-    <!-- Filters Section -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 rounded-2xl shadow-sm transition-colors">
-        <form action="{{ route('tickets.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <!-- Search -->
-            <div>
-                <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-400 mb-1.5">Pencarian</label>
-                <div class="relative">
-                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 pointer-events-none"><i class="fa-solid fa-magnifying-glass text-xs"></i></span>
-                    <input type="text" name="search" value="{{ request('search') }}" placeholder="No tiket, nama, layanan..."
-                        class="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 min-h-[40px] transition-all">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 rounded-2xl shadow-sm transition-colors">
+        <form id="ticketFilterForm"
+            action="{{ route('tickets.index') }}"
+            method="GET"
+            data-today="{{ now()->format('Y-m-d') }}"
+            class="space-y-4">
+            <input type="hidden" name="period" id="ticketPeriodInput" value="{{ $activePeriod }}">
+
+            <div class="pb-4 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
+                <fieldset class="space-y-2">
+                    <legend class="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                        <i class="fa-regular fa-calendar text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                        <span>Filter periode waktu</span>
+                    </legend>
+                    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Pilih jenis periode waktu">
+                        @php
+                            $periodOptions = [
+                                '' => 'Semua waktu',
+                                'day' => 'Harian / tanggal',
+                                'week' => 'Mingguan',
+                                'month' => 'Bulanan',
+                                'range' => 'Rentang tanggal',
+                            ];
+                        @endphp
+                        @foreach($periodOptions as $periodVal => $periodLabelText)
+                        <button type="button"
+                            data-period-btn
+                            data-period="{{ $periodVal }}"
+                            aria-pressed="{{ $activePeriod === $periodVal ? 'true' : 'false' }}"
+                            class="period-segment-btn inline-flex items-center justify-center min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900 {{ $activePeriod === $periodVal ? 'is-active' : '' }}">
+                            {{ $periodLabelText }}
+                        </button>
+                        @endforeach
+                    </div>
+                </fieldset>
+
+                <div data-period-panel="day" class="{{ $activePeriod === 'day' ? '' : 'hidden' }} bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 sm:p-3.5">
+                    <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                        <div class="w-full sm:w-56">
+                            <label for="ticketFilterDate" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Pilih tanggal</label>
+                            <input type="date"
+                                id="ticketFilterDate"
+                                name="date"
+                                value="{{ $dateInputs['date'] }}"
+                                @disabled($activePeriod !== 'day')
+                                class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-500 rounded-xl text-xs text-slate-900 dark:text-slate-100 min-h-[44px] sm:min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" data-date-step="-1" aria-label="Hari sebelumnya"
+                                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] px-2.5 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-500 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" data-date-preset="yesterday"
+                                class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-800 dark:text-slate-100 border border-slate-500 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                Kemarin
+                            </button>
+                            <button type="button" data-date-preset="today"
+                                class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-800 dark:text-slate-100 border border-slate-500 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                Hari ini
+                            </button>
+                            <button type="button" data-date-step="1" aria-label="Hari berikutnya"
+                                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] px-2.5 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-500 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div data-period-panel="week" class="{{ $activePeriod === 'week' ? '' : 'hidden' }} bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 sm:p-3.5 space-y-2.5">
+                    <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                        <div class="w-full sm:w-56">
+                            <label for="ticketFilterWeekDate" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Tanggal acuan minggu</label>
+                            <input type="date"
+                                id="ticketFilterWeekDate"
+                                name="week_date"
+                                value="{{ $dateInputs['week_date'] }}"
+                                @disabled($activePeriod !== 'week')
+                                class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-500 rounded-xl text-xs text-slate-900 dark:text-slate-100 min-h-[44px] sm:min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" data-week-step="-7" aria-label="Minggu sebelumnya"
+                                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] px-2.5 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-500 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" data-week-preset="last"
+                                class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-800 dark:text-slate-100 border border-slate-500 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                Minggu lalu
+                            </button>
+                            <button type="button" data-week-preset="current"
+                                class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-800 dark:text-slate-100 border border-slate-500 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                Minggu ini
+                            </button>
+                            <button type="button" data-week-step="7" aria-label="Minggu berikutnya"
+                                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] px-2.5 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-500 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p id="ticketWeekRangePreview" aria-live="polite" class="text-xs text-slate-600 dark:text-slate-300 font-medium"></p>
+                </div>
+
+                <div data-period-panel="month" class="{{ $activePeriod === 'month' ? '' : 'hidden' }} bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 sm:p-3.5">
+                    <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                        <div class="grid grid-cols-2 gap-2.5 w-full sm:w-auto">
+                            <div class="sm:w-44">
+                                <label for="ticketFilterMonth" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Bulan</label>
+                                <select id="ticketFilterMonth"
+                                    name="month"
+                                    data-no-searchable
+                                    @disabled($activePeriod !== 'month')
+                                    class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-500 rounded-xl text-xs font-medium text-slate-900 dark:text-slate-100 min-h-[44px] sm:min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400">
+                                    @foreach($monthOptions as $mNum => $mName)
+                                    <option value="{{ $mNum }}" {{ (int) $dateInputs['month'] === $mNum ? 'selected' : '' }}>
+                                        {{ $mName }}
+                                    </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="sm:w-28">
+                                <label for="ticketFilterYear" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Tahun</label>
+                                <select id="ticketFilterYear"
+                                    name="year"
+                                    data-no-searchable
+                                    @disabled($activePeriod !== 'month')
+                                    class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-500 rounded-xl text-xs font-medium text-slate-900 dark:text-slate-100 min-h-[44px] sm:min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400">
+                                    @foreach($availableYears as $yearOption)
+                                    <option value="{{ $yearOption }}" {{ (int) $dateInputs['year'] === (int) $yearOption ? 'selected' : '' }}>
+                                        {{ $yearOption }}
+                                    </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" data-month-step="-1" aria-label="Bulan sebelumnya"
+                                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] px-2.5 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-500 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" data-month-preset="last"
+                                class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-800 dark:text-slate-100 border border-slate-500 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                Bulan lalu
+                            </button>
+                            <button type="button" data-month-preset="current"
+                                class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-800 dark:text-slate-100 border border-slate-500 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                Bulan ini
+                            </button>
+                            <button type="button" data-month-step="1" aria-label="Bulan berikutnya"
+                                class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px] px-2.5 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-500 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div data-period-panel="range" class="{{ $activePeriod === 'range' ? '' : 'hidden' }} bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3 sm:p-3.5">
+                    <div class="flex flex-col lg:flex-row lg:items-end gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+                            <div>
+                                <label for="ticketFilterDateFrom" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Dari tanggal</label>
+                                <input type="date"
+                                    id="ticketFilterDateFrom"
+                                    name="date_from"
+                                    value="{{ $dateInputs['date_from'] }}"
+                                    @disabled($activePeriod !== 'range')
+                                    class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-500 rounded-xl text-xs text-slate-900 dark:text-slate-100 min-h-[44px] sm:min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400">
+                            </div>
+                            <div>
+                                <label for="ticketFilterDateTo" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Sampai tanggal</label>
+                                <input type="date"
+                                    id="ticketFilterDateTo"
+                                    name="date_to"
+                                    value="{{ $dateInputs['date_to'] }}"
+                                    @disabled($activePeriod !== 'range')
+                                    class="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-500 rounded-xl text-xs text-slate-900 dark:text-slate-100 min-h-[44px] sm:min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" data-range-preset="7"
+                                class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-800 dark:text-slate-100 border border-slate-500 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                7 hari terakhir
+                            </button>
+                            <button type="button" data-range-preset="30"
+                                class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 bg-white hover:bg-slate-100 active:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-700 dark:active:bg-slate-600 text-slate-800 dark:text-slate-100 border border-slate-500 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                30 hari terakhir
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="ticketDateErrorBox"
+                    role="alert"
+                    class="{{ $dateError ? '' : 'hidden' }} flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950 border border-rose-700 dark:border-rose-400 text-rose-800 dark:text-rose-200 text-xs font-medium">
+                    <i class="fa-solid fa-circle-exclamation mt-0.5 shrink-0" aria-hidden="true"></i>
+                    <span id="ticketDateErrorText">{{ $dateError }}</span>
                 </div>
             </div>
 
-            <!-- Status Filter -->
-            <div>
-                <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-400 mb-1.5">Status Tiket</label>
-                <select name="status" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 min-h-[40px] transition-all">
-                    <option value="">Semua Status</option>
-                    <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending</option>
-                    <option value="process" {{ request('status') === 'process' ? 'selected' : '' }}>Dalam Proses</option>
-                    <option value="close" {{ request('status') === 'close' ? 'selected' : '' }}>Close</option>
-                </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div>
+                    <label for="ticketFilterSearch" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Pencarian</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-600 dark:text-slate-300 pointer-events-none"><i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i></span>
+                        <input type="text" id="ticketFilterSearch" name="search" value="{{ request('search') }}" placeholder="No tiket, nama, layanan..."
+                            class="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-500/70 dark:border-slate-500 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400 focus:bg-white dark:focus:bg-slate-900 min-h-[44px] sm:min-h-[40px] transition-colors">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="ticketFilterStatus" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status tiket</label>
+                    <select id="ticketFilterStatus" name="status" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-500/70 dark:border-slate-500 rounded-xl text-xs text-slate-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400 focus:bg-white dark:focus:bg-slate-900 min-h-[44px] sm:min-h-[40px] transition-colors">
+                        <option value="">Semua Status</option>
+                        <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending</option>
+                        <option value="process" {{ request('status') === 'process' ? 'selected' : '' }}>Dalam Proses</option>
+                        <option value="close" {{ request('status') === 'close' ? 'selected' : '' }}>Selesai (Close)</option>
+                    </select>
+                </div>
+
+                @if($user->role !== 'technician')
+                <div>
+                    <label for="ticketFilterBilling" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Aplikasi billing Gayuh</label>
+                    <select id="ticketFilterBilling" name="billing_instance_id" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-500/70 dark:border-slate-500 rounded-xl text-xs text-slate-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400 focus:bg-white dark:focus:bg-slate-900 min-h-[44px] sm:min-h-[40px] transition-colors">
+                        <option value="">Semua Billing</option>
+                        @foreach($tenants as $t)
+                        <option value="{{ $t->id }}" {{ request('billing_instance_id') == $t->id ? 'selected' : '' }}>
+                            {{ $t->tenant_code }} - {{ $t->name }}
+                        </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="ticketFilterTechnician" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Teknisi penanggung jawab</label>
+                    <select id="ticketFilterTechnician" name="technician_id" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-500/70 dark:border-slate-500 rounded-xl text-xs text-slate-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400 focus:bg-white dark:focus:bg-slate-900 min-h-[44px] sm:min-h-[40px] transition-colors">
+                        <option value="">Semua Teknisi</option>
+                        @foreach($technicians as $tech)
+                        <option value="{{ $tech->id }}" {{ request('technician_id') == $tech->id ? 'selected' : '' }}>
+                            {{ $tech->name }}
+                        </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="ticketFilterGroup" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Grup teknisi</label>
+                    <select id="ticketFilterGroup" name="technician_group_id" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-500/70 dark:border-slate-500 rounded-xl text-xs text-slate-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:border-emerald-700 dark:focus-visible:border-emerald-400 focus:bg-white dark:focus:bg-slate-900 min-h-[44px] sm:min-h-[40px] transition-colors">
+                        <option value="">Semua Grup</option>
+                        @foreach($technicianGroups as $tg)
+                        <option value="{{ $tg->id }}" {{ request('technician_group_id') == $tg->id ? 'selected' : '' }}>
+                            {{ $tg->name }} ({{ $tg->code }})
+                        </option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
             </div>
 
-            @if($user->role !== 'technician')
-            <!-- Billing Instance Filter -->
-            <div>
-                <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-400 mb-1.5">Aplikasi Billing Gayuh</label>
-                <select name="billing_instance_id" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 min-h-[40px] transition-all">
-                    <option value="">Semua Billing</option>
-                    @foreach($tenants as $t)
-                    <option value="{{ $t->id }}" {{ request('billing_instance_id') == $t->id ? 'selected' : '' }}>
-                        {{ $t->tenant_code }} - {{ $t->name }}
-                    </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <!-- Technician Filter -->
-            <div>
-                <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-400 mb-1.5">Teknisi Penanggung Jawab</label>
-                <select name="technician_id" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 min-h-[40px] transition-all">
-                    <option value="">Semua Teknisi</option>
-                    @foreach($technicians as $tech)
-                    <option value="{{ $tech->id }}" {{ request('technician_id') == $tech->id ? 'selected' : '' }}>
-                        {{ $tech->name }}
-                    </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <!-- Technician Group Filter -->
-            <div>
-                <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-400 mb-1.5">Grup Teknisi</label>
-                <select name="technician_group_id" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 min-h-[40px] transition-all">
-                    <option value="">Semua Grup</option>
-                    @foreach($technicianGroups as $tg)
-                    <option value="{{ $tg->id }}" {{ request('technician_group_id') == $tg->id ? 'selected' : '' }}>
-                        {{ $tg->name }} ({{ $tg->code }})
-                    </option>
-                    @endforeach
-                </select>
-            </div>
-            @endif
-
-            <div class="col-span-full flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <a href="{{ route('tickets.index') }}" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 text-xs font-semibold rounded-xl transition-all text-center">Reset</a>
-                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl shadow-md shadow-emerald-600/20 transition-all text-center">Terapkan Filter</button>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-slate-200/80 dark:border-slate-800">
+                <a href="{{ route('tickets.index') }}"
+                    class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-4 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:active:bg-slate-600 dark:text-slate-100 border border-slate-500/50 dark:border-slate-500 text-xs font-semibold rounded-xl transition-colors text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900">
+                    Reset
+                </a>
+                <button type="submit"
+                    data-loading-text="Memuat tiket..."
+                    class="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-5 py-2 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900">
+                    <i class="fa-solid fa-filter text-[11px]" aria-hidden="true"></i>
+                    <span>Terapkan Filter</span>
+                </button>
             </div>
         </form>
     </div>
 
-    <!-- Tickets Directory Table -->
     <div class="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden transition-colors">
         <div class="p-4 sm:p-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <h3 class="font-bold text-slate-900 dark:text-white flex items-center gap-2 text-sm sm:text-base">
-                    <i class="fa-solid fa-list-check text-emerald-600 dark:text-emerald-400"></i>
+            <div class="space-y-1">
+                <h2 class="font-bold text-slate-900 dark:text-white flex items-center gap-2 text-sm sm:text-base">
+                    <i class="fa-solid fa-list-check text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
                     <span>Daftar Tiket Gangguan</span>
-                </h3>
-                <span class="text-xs text-slate-400 dark:text-slate-500">Menampilkan {{ $tickets->count() }} dari total {{ $tickets->total() }} tiket</span>
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs text-slate-600 dark:text-slate-300">Menampilkan {{ $tickets->count() }} dari total {{ number_format($tickets->total()) }} tiket</span>
+                    @if($isDateActive && $dateLabel)
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950 border border-emerald-700 dark:border-emerald-400 text-emerald-800 dark:text-emerald-200 text-xs font-semibold">
+                        <i class="fa-regular fa-calendar text-[11px]" aria-hidden="true"></i>
+                        <span>Periode: {{ $dateLabel }}</span>
+                        <a href="{{ route('tickets.index', $clearDateQuery) }}"
+                            aria-label="Hapus filter periode"
+                            class="inline-flex items-center justify-center w-5 h-5 rounded-md hover:bg-emerald-200/80 dark:hover:bg-emerald-900 text-emerald-900 dark:text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                            <i class="fa-solid fa-xmark text-[11px]" aria-hidden="true"></i>
+                        </a>
+                    </span>
+                    @endif
+                </div>
             </div>
 
             <!-- Export Buttons -->
@@ -237,8 +471,37 @@
                 </div>
             </div>
             @empty
-            <div class="text-center py-8 text-slate-400 dark:text-slate-500 text-xs">
-                Belum ada tiket gangguan yang ditemukan.
+            <div class="text-center py-8 px-4 space-y-2.5">
+                <p class="font-semibold text-xs text-slate-800 dark:text-slate-100">
+                    @if($isDateActive && $dateLabel)
+                    Tidak ada tiket pada {{ $dateLabel }}.
+                    @elseif($hasAnyFilter)
+                    Tidak ada tiket yang cocok dengan filter aktif.
+                    @else
+                    Belum ada tiket gangguan yang tercatat.
+                    @endif
+                </p>
+                <p class="text-xs text-slate-600 dark:text-slate-300">
+                    @if($hasAnyFilter)
+                    Ubah periode waktu atau reset filter untuk melihat daftar tiket lainnya.
+                    @else
+                    Tiket baru akan muncul di sini setelah dibuat atau disinkronkan dari billing.
+                    @endif
+                </p>
+                @if($hasAnyFilter)
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    @if($isDateActive)
+                    <a href="{{ route('tickets.index', $clearDateQuery) }}"
+                        class="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                        Tampilkan semua waktu
+                    </a>
+                    @endif
+                    <a href="{{ route('tickets.index') }}"
+                        class="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-500/60 dark:border-slate-500 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                        Reset semua filter
+                    </a>
+                </div>
+                @endif
             </div>
             @endforelse
         </div>
@@ -333,12 +596,40 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="8" class="text-center py-12 text-slate-400 dark:text-slate-500">
-                            <div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-2 text-slate-400">
-                                <i class="fa-solid fa-inbox text-lg"></i>
+                        <td colspan="8" class="text-center py-12 px-4 whitespace-normal">
+                            <div class="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-2.5 text-slate-600 dark:text-slate-300">
+                                <i class="fa-solid fa-inbox text-lg" aria-hidden="true"></i>
                             </div>
-                            <p class="font-semibold text-xs">Belum ada tiket gangguan yang ditemukan.</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Coba sesuaikan filter pencarian atau buat tiket baru.</p>
+                            <p class="font-semibold text-sm text-slate-800 dark:text-slate-100">
+                                @if($isDateActive && $dateLabel)
+                                Tidak ada tiket pada {{ $dateLabel }}.
+                                @elseif($hasAnyFilter)
+                                Tidak ada tiket yang cocok dengan filter aktif.
+                                @else
+                                Belum ada tiket gangguan yang tercatat.
+                                @endif
+                            </p>
+                            <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                                @if($hasAnyFilter)
+                                Ubah periode waktu atau reset filter untuk melihat daftar tiket lainnya.
+                                @else
+                                Tiket baru akan muncul di sini setelah dibuat atau disinkronkan dari billing.
+                                @endif
+                            </p>
+                            @if($hasAnyFilter)
+                            <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+                                @if($isDateActive)
+                                <a href="{{ route('tickets.index', $clearDateQuery) }}"
+                                    class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                    Tampilkan semua waktu
+                                </a>
+                                @endif
+                                <a href="{{ route('tickets.index') }}"
+                                    class="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-500/60 dark:border-slate-500 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400">
+                                    Reset semua filter
+                                </a>
+                            </div>
+                            @endif
                         </td>
                     </tr>
                     @endforelse

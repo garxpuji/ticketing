@@ -17,6 +17,7 @@ use App\Models\Ticket;
 use App\Models\TicketTimeline;
 use App\Models\User;
 use App\Services\TelegramService;
+use App\Services\TicketFilterService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,53 +28,22 @@ use Illuminate\View\View;
 class TicketWebController extends Controller
 {
     public function __construct(
-        protected TelegramService $telegramService
+        protected TelegramService $telegramService,
+        protected TicketFilterService $ticketFilter
     ) {}
 
-    /**
-     * Display centralized tickets directory with search, filters & export options
-     */
     public function index(Request $request): View
     {
         $user = Auth::user();
 
         $query = Ticket::with(['billingInstance', 'assignedTechnician.technicianGroup', 'technicianGroup']);
-
-        // Role scoping: technician only sees assigned tickets
-        if ($user->role === UserRole::Technician->value) {
-            $query->where('assigned_technician_id', $user->id);
-        } else {
-            if ($request->filled('billing_instance_id')) {
-                $query->where('billing_instance_id', $request->billing_instance_id);
-            }
-            if ($request->filled('technician_id')) {
-                $query->where('assigned_technician_id', $request->technician_id);
-            }
-            if ($request->filled('technician_group_id')) {
-                $query->where('technician_group_id', $request->technician_group_id);
-            }
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('ticket_number', 'like', "%{$search}%")
-                  ->orWhere('customer_name', 'like', "%{$search}%")
-                  ->orWhere('no_services', 'like', "%{$search}%");
-            });
-        }
+        $dateFilter = $this->ticketFilter->apply($query, $request, $user, true);
 
         $tickets = $query->latest()->paginate(15)->withQueryString();
 
-        // Calculate counts for quick status navigation pills
+        // Keep quick status counts aligned with active date and scope filters.
         $baseCountQuery = Ticket::query();
-        if ($user->role === UserRole::Technician->value) {
-            $baseCountQuery->where('assigned_technician_id', $user->id);
-        }
+        $this->ticketFilter->apply($baseCountQuery, $request, $user, false);
 
         $pendingCount = (clone $baseCountQuery)->where('status', TicketStatus::Pending->value)->count();
         $processCount = (clone $baseCountQuery)->where('status', TicketStatus::Process->value)->count();
@@ -84,6 +54,9 @@ class TicketWebController extends Controller
         $technicians = User::where('role', UserRole::Technician->value)->where('is_active', true)->with('technicianGroup')->get();
         $technicianGroups = TechnicianGroup::where('is_active', true)->orderBy('name')->get();
         $totalCustomersCount = Customer::count();
+        $availableYears = $this->ticketFilter->availableYears($user, $dateFilter['inputs']['year']);
+        $monthOptions = TicketFilterService::MONTH_NAMES;
+        $clearDateQuery = $this->ticketFilter->queryWithoutDateFilters($request);
 
         return view('tickets.index', compact(
             'user',
@@ -95,7 +68,11 @@ class TicketWebController extends Controller
             'tenants',
             'technicians',
             'technicianGroups',
-            'totalCustomersCount'
+            'totalCustomersCount',
+            'dateFilter',
+            'availableYears',
+            'monthOptions',
+            'clearDateQuery'
         ));
     }
 

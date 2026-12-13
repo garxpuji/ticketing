@@ -25,27 +25,32 @@
     <!-- Filter Metadata Summary -->
     <table class="meta-table">
         <tr>
-            <td style="width: 25%;">
-                <strong>Filter Status:</strong> {{ request('status') ? ucfirst(request('status')) : 'Semua Status' }}
+            <td style="width: 22%;">
+                <strong>Periode:</strong> {{ $periodLabel ?? 'Semua waktu' }}
             </td>
-            <td style="width: 25%;">
-                <strong>Filter Billing:</strong> 
+            <td style="width: 18%;">
+                <strong>Status:</strong> {{ request('status') ? ucfirst(request('status')) : 'Semua Status' }}
+            </td>
+            <td style="width: 24%;">
+                <strong>Billing:</strong>
                 @if(request('billing_instance_id') && isset($selectedTenant))
                     {{ $selectedTenant->name }} ({{ $selectedTenant->tenant_code }})
                 @else
-                    Semua Billing (60)
+                    Semua Billing
                 @endif
             </td>
-            <td style="width: 25%;">
-                <strong>Filter Teknisi:</strong> 
+            <td style="width: 22%;">
+                <strong>Teknisi:</strong>
                 @if(request('technician_id') && isset($selectedTechnician))
                     {{ $selectedTechnician->name }}
+                @elseif(request('technician_group_id') && isset($selectedGroup))
+                    Grup {{ $selectedGroup->name }}
                 @else
                     Semua Teknisi
                 @endif
             </td>
-            <td style="width: 25%; text-align: right;">
-                <strong>Total Data:</strong> {{ $tickets->count() }} Tiket
+            <td style="width: 14%; text-align: right;">
+                <strong>Total:</strong> {{ $tickets->count() }} Tiket
             </td>
         </tr>
     </table>

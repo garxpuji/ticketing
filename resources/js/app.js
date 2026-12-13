@@ -7,6 +7,7 @@
  */
 
 import { initSearchableSelects } from './components/searchable-select';
+import { initTicketDateFilter } from './components/ticket-date-filter';
 
 // 1. Toast Notification System
 window.showToast = function (message, type = 'success', duration = 3500) {
@@ -112,8 +113,14 @@ window.closeConfirmModal = function () {
 
 // 3. Automatic Form Submit Loading State & Anti-Double-Click
 document.addEventListener('DOMContentLoaded', () => {
+    initTicketDateFilter();
+
     document.querySelectorAll('form').forEach(form => {
         form.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) {
+                return;
+            }
+
             // Check if form is already submitting
             if (this.dataset.submitting === 'true') {
                 e.preventDefault();

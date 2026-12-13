@@ -20,3 +20,100 @@
     --color-brand-800: #065f46;
     --color-brand-900: #064e3b;
 }
+
+@layer base {
+    /* Restore pointer affordance cleared by preflight on enabled controls. */
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    label[for],
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    input[type="date"]:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]),
+    [role="switch"]:not([aria-disabled="true"]) {
+        cursor: pointer;
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled,
+    [aria-disabled="true"] {
+        cursor: not-allowed;
+    }
+
+    input[type="date"] {
+        color-scheme: light;
+    }
+
+    .dark input[type="date"] {
+        color-scheme: dark;
+    }
+}
+
+.period-segment-btn {
+    background-color: #f8fafc;
+    color: #334155;
+    border-color: #64748b;
+}
+
+.period-segment-btn:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+}
+
+.dark .period-segment-btn {
+    background-color: #1e293b;
+    color: #e2e8f0;
+    border-color: #64748b;
+}
+
+.dark .period-segment-btn:hover {
+    background-color: #334155;
+    color: #ffffff;
+}
+
+.period-segment-btn:active {
+    background-color: #e2e8f0;
+}
+
+.dark .period-segment-btn:active {
+    background-color: #475569;
+}
+
+.period-segment-btn.is-active,
+.dark .period-segment-btn.is-active {
+    background-color: #047857;
+    color: #ffffff;
+    border-color: #047857;
+    font-weight: 700;
+}
+
+.dark .period-segment-btn.is-active {
+    border-color: #34d399;
+}
+
+.period-segment-btn.is-active:hover,
+.dark .period-segment-btn.is-active:hover {
+    background-color: #065f46;
+    color: #ffffff;
+}
+
+.period-segment-btn.is-active:active,
+.dark .period-segment-btn.is-active:active {
+    background-color: #064e3b;
+    color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

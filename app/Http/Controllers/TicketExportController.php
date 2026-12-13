@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Ticket;
 use App\Models\BillingInstance;
+use App\Models\TechnicianGroup;
 use App\Models\User;
+use App\Services\TicketFilterService;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -17,39 +19,15 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class TicketExportController extends Controller
 {
-    /**
-     * Retrieve tickets query matching current filters and user role permissions.
-     */
+    public function __construct(
+        protected TicketFilterService $ticketFilter
+    ) {}
+
     protected function getFilteredTicketsQuery(Request $request)
     {
         $user = Auth::user();
-        $query = Ticket::with(['billingInstance', 'assignedTechnician', 'timelines']);
-
-        // Strict role scoping: Technicians can only export tickets assigned to them
-        if ($user->role === \App\Enums\UserRole::Technician->value) {
-            $query->where('assigned_technician_id', $user->id);
-        } else {
-            // Admin & Operator filters
-            if ($request->filled('billing_instance_id')) {
-                $query->where('billing_instance_id', $request->billing_instance_id);
-            }
-            if ($request->filled('technician_id')) {
-                $query->where('assigned_technician_id', $request->technician_id);
-            }
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('ticket_number', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('no_services', 'like', "%{$search}%");
-            });
-        }
+        $query = Ticket::with(['billingInstance', 'assignedTechnician', 'technicianGroup', 'timelines']);
+        $this->ticketFilter->apply($query, $request, $user, true);
 
         return $query->latest();
     }
@@ -153,7 +131,10 @@ class TicketExportController extends Controller
         $sheet->mergeCells('A1:M1');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('1E3A8A'));
 
-        $sheet->setCellValue('A2', 'Dicetak pada: ' . date('d M Y, H:i') . ' WIB | Oleh: ' . Auth::user()->name . ' (' . ucfirst(Auth::user()->role) . ')');
+        $dateFilter = $this->ticketFilter->resolveDateFilter($request);
+        $periodMeta = $dateFilter['label'] ? ' | Periode: ' . $dateFilter['label'] : '';
+
+        $sheet->setCellValue('A2', 'Dicetak pada: ' . date('d M Y, H:i') . ' WIB | Oleh: ' . Auth::user()->name . ' (' . ucfirst(Auth::user()->role) . ')' . $periodMeta);
         $sheet->mergeCells('A2:M2');
         $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(10)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('64748B'));
 
@@ -289,7 +270,15 @@ class TicketExportController extends Controller
             $selectedTechnician = User::find($request->technician_id);
         }
 
-        $pdf = Pdf::loadView('tickets.pdf', compact('tickets', 'selectedTenant', 'selectedTechnician'))
+        $selectedGroup = null;
+        if ($request->filled('technician_group_id')) {
+            $selectedGroup = TechnicianGroup::find($request->technician_group_id);
+        }
+
+        $dateFilter = $this->ticketFilter->resolveDateFilter($request);
+        $periodLabel = $dateFilter['label'] ?? 'Semua waktu';
+
+        $pdf = Pdf::loadView('tickets.pdf', compact('tickets', 'selectedTenant', 'selectedTechnician', 'selectedGroup', 'periodLabel'))
             ->setPaper('a4', 'landscape');
 
         return $pdf->download($filename);
