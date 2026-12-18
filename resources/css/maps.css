@@ -112,7 +112,6 @@
     line-height: 1rem;
     font-weight: 600;
     border: 1px solid var(--gn-control-border);
-    transition: background-color 150ms ease, border-color 150ms ease;
     text-decoration: none !important;
     white-space: nowrap;
 }
@@ -169,7 +168,6 @@
     background-color: var(--gn-surface-alt);
     color: var(--gn-ink);
     border: 1px solid var(--gn-control-border);
-    transition: background-color 150ms ease, border-color 150ms ease;
     white-space: nowrap;
 }
 
@@ -215,6 +213,82 @@
     font-size: 0.75rem;
     font-weight: 500;
     color: var(--gn-ink);
+}
+
+.leaflet-control-attribution a {
+    text-decoration: underline !important;
+}
+
+@media (width < 40rem) {
+    .map-action-btn, .map-status-pill, .map-search-input-field,
+    .leaflet-popup-content :is(a, button) {
+        min-height: 44px;
+    }
+
+    .map-action-btn {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .leaflet-container .leaflet-bar.leaflet-control-zoom a {
+        width: 44px;
+        height: 44px;
+        line-height: 44px;
+    }
+
+    #portsModalContent {
+        overflow: visible;
+    }
+
+    #portsModalContent :is(table, tbody) {
+        display: block;
+    }
+
+    #portsModalContent thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    #portsTableBody tr {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem;
+    }
+
+    #portsTableBody td {
+        padding: 0;
+        grid-column: 1 / -1;
+        text-align: left;
+        min-width: 0;
+    }
+
+    #portsTableBody td:first-child:not([colspan]) {
+        grid-area: 1 / 1;
+    }
+
+    #portsTableBody td:first-child:not([colspan])::before {
+        content: "Port ";
+    }
+
+    #portsTableBody td:nth-child(3) {
+        grid-area: 1 / 2;
+        text-align: right;
+    }
+
+    #portsTableBody td:last-child > div {
+        justify-content: flex-start;
+        gap: 0.5rem;
+    }
+
+    #portsTableBody button {
+        min-height: 44px;
+        min-width: 44px;
+    }
 }
 
 .billing-combobox-btn {

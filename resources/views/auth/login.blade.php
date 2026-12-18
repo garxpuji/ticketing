@@ -15,7 +15,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body class="min-h-dvh flex flex-col justify-between p-4 sm:p-6 transition-colors duration-150">
+<body class="min-h-dvh flex flex-col justify-between p-4 sm:p-6">
     <header class="w-full max-w-5xl mx-auto flex items-center justify-between">
         <div class="flex items-center gap-2.5">
             <img src="{{ asset('images/logo.png') }}" alt="Logo Gayuhnet" width="32" height="32" class="w-8 h-8 object-contain">
@@ -23,11 +23,11 @@
         </div>
         <button type="button"
             onclick="toggleTheme()"
-            class="min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center gn-btn-secondary"
+            class="gn-theme-toggle min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center gn-btn-secondary"
             title="Ganti tema terang atau gelap"
             aria-label="Ganti tema terang atau gelap">
-            <i class="fa-solid fa-moon text-xs block dark:hidden" aria-hidden="true"></i>
-            <i class="fa-solid fa-sun text-xs hidden dark:block" style="color: var(--gn-orange);" aria-hidden="true"></i>
+            <i class="fa-solid fa-moon text-xs" aria-hidden="true"></i>
+            <i class="fa-solid fa-sun text-xs" style="color: var(--gn-orange);" aria-hidden="true"></i>
         </button>
     </header>
 
@@ -142,16 +142,6 @@
     </footer>
 
     <script>
-        function toggleTheme() {
-            if (document.documentElement.classList.contains('dark')) {
-                document.documentElement.classList.remove('dark');
-                localStorage.setItem('theme', 'light');
-            } else {
-                document.documentElement.classList.add('dark');
-                localStorage.setItem('theme', 'dark');
-            }
-        }
-
         function togglePasswordVisibility() {
             const passwordInput = document.getElementById('passwordInput');
             const eyeIcon = document.getElementById('passwordEyeIcon');

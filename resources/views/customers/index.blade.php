@@ -3,19 +3,29 @@
 @section('title', 'Data Pelanggan')
 
 @section('content')
-<div class="space-y-5">
-    <div class="gn-surface p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+@php
+    $canCreateTicket = in_array($user->role, ['admin', 'operator'], true);
+    $advancedCount = collect(['billing_node_id', 'status', 'odp_name'])->filter(fn ($key) => request()->filled($key))->count();
+@endphp
+<div class="space-y-3 sm:space-y-5">
+    <div class="gn-surface p-3 sm:p-6 grid grid-cols-[1fr_auto] items-center sm:flex sm:flex-col sm:items-stretch lg:flex-row lg:items-center lg:justify-between gap-2 sm:gap-4">
         <div>
             <h1 class="gn-page-title">Data Pelanggan</h1>
-            <p class="text-xs sm:text-sm gn-muted mt-1">
+            <p class="hidden sm:block text-xs sm:text-sm gn-muted mt-1">
                 Direktori pelanggan tersinkronisasi dari seluruh node server billing Gayuhnet.
             </p>
         </div>
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <form action="{{ route('customers.syncBilling') }}" method="POST" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div class="contents sm:flex sm:flex-row items-stretch sm:items-center gap-2.5">
+            <button type="button" hidden data-mobile-toggle aria-expanded="false" aria-controls="customerSync"
+                class="sm:hidden gn-btn-secondary text-xs px-2 min-h-11">
+                <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i>
+                Sinkron<span class="sr-only">isasi billing</span>
+                <i class="fa-solid fa-chevron-down ml-1" aria-hidden="true"></i>
+            </button>
+            <form id="customerSync" action="{{ route('customers.syncBilling') }}" method="POST" class="col-span-full min-w-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 @csrf
                 <label for="syncTenantSelect" class="sr-only">Pilih server billing untuk sinkronisasi</label>
-                <select id="syncTenantSelect" name="tenant_code" class="px-3 py-2 min-h-[44px] sm:min-h-[40px] gn-input text-xs">
+                <select id="syncTenantSelect" name="tenant_code" class="w-full px-3 py-2 min-h-[44px] sm:min-h-[40px] gn-input text-xs">
                     <option value="all">Semua Server Billing</option>
                     @foreach($tenants as $t)
                         <option value="{{ $t->tenant_code }}" {{ $t->tenant_code === 'BILL-001' ? 'selected' : '' }}>
@@ -25,17 +35,17 @@
                 </select>
                 <button type="submit" data-loading-text="Menyinkronkan..." class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-primary shrink-0">
                     <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                    <span>Sync Data</span>
+                    <span>Sinkronkan data</span>
                 </button>
             </form>
-            <a href="{{ route('dashboard') }}" class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary shrink-0">
+            <a href="{{ route('dashboard') }}" class="hidden sm:inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary shrink-0">
                 <i class="fa-solid fa-arrow-left text-xs" aria-hidden="true"></i>
                 <span>Dashboard</span>
             </a>
         </div>
     </div>
 
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+    <div class="gn-customer-status grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <a href="{{ route('customers.index', request()->except(['status', 'page'])) }}"
            class="gn-surface p-4 transition-colors {{ !request()->filled('status') ? 'border-2 gn-border-navy' : '' }}">
             <div class="text-xs font-semibold gn-muted">Total</div>
@@ -84,9 +94,9 @@
         </a>
     </div>
 
-    <div class="gn-surface p-4 sm:p-5">
-        <form action="{{ route('customers.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="lg:col-span-2">
+    <div class="gn-surface p-3 sm:p-5">
+        <form action="{{ route('customers.index') }}" method="GET" class="space-y-3 sm:space-y-4">
+            <div>
                 <label for="customerGlobalSearch" class="block text-xs font-semibold mb-1.5">Pencarian pelanggan</label>
                 <div class="relative">
                     <span class="absolute inset-y-0 left-0 flex items-center pl-3 gn-muted pointer-events-none"><i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i></span>
@@ -95,7 +105,12 @@
                            class="w-full pl-9 pr-3 py-2 min-h-[44px] sm:min-h-[40px] gn-input text-xs">
                 </div>
             </div>
-
+            <button type="button" hidden data-mobile-toggle aria-expanded="false" aria-controls="customerAdvanced"
+                class="sm:hidden gn-btn-secondary text-xs min-h-11 w-full">
+                Filter lanjutan @if($advancedCount) ({{ $advancedCount }} aktif) @endif
+                <i class="fa-solid fa-chevron-down ml-1" aria-hidden="true"></i>
+            </button>
+            <div id="customerAdvanced" class="grid gap-3 sm:gap-4 sm:grid-cols-2 {{ $user->role !== 'technician' && !empty($odpList) && count($odpList) ? 'xl:grid-cols-3' : '' }}">
             @if($user->role !== 'technician')
             <div>
                 <label for="customerBillingNodeFilter" class="block text-xs font-semibold mb-1.5">Server billing</label>
@@ -132,14 +147,15 @@
                 </select>
             </div>
             @endif
+            </div>
 
-            <div class="col-span-full flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t" style="border-color: var(--gn-line);">
-                <a href="{{ route('customers.index') }}" class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
-                    Reset Filter
+            <div class="col-span-full flex flex-wrap items-stretch sm:items-center justify-between sm:justify-end gap-2.5 pt-3 border-t" style="border-color: var(--gn-line);">
+                <a href="{{ route('customers.index') }}" class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 sm:px-4 py-2 text-xs gn-btn-secondary">
+                    Reset<span class="hidden sm:inline">&nbsp;Filter</span>
                 </a>
-                <button type="submit" data-loading-text="Mencari..." class="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary">
+                <button type="submit" data-loading-text="Mencari..." class="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 sm:px-5 py-2 text-xs gn-btn-primary">
                     <i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i>
-                    <span>Cari Pelanggan</span>
+                    <span>Cari<span class="hidden sm:inline"> Pelanggan</span></span>
                 </button>
             </div>
         </form>
@@ -153,32 +169,32 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs">
-                <div class="inline-flex items-center rounded-lg gn-surface-alt p-1 gap-1">
-                    <span class="px-2 gn-muted font-medium">Layanan:</span>
+                <div class="inline-flex items-center rounded-lg gn-surface-alt p-1 gap-0.5">
+                    <span class="px-1 text-[11px] sm:text-xs sm:px-2 gn-muted font-medium">Layanan:</span>
                     <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'no_services', 'sort_dir' => 'asc']) }}"
-                       class="px-2.5 py-1.5 rounded-md font-semibold {{ request('sort_by') === 'no_services' && request('sort_dir', 'asc') === 'asc' ? 'gn-btn-primary' : 'gn-muted' }}">
+                       class="inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-9 px-1.5 sm:px-2.5 py-1.5 rounded-md font-semibold {{ request('sort_by') === 'no_services' && request('sort_dir', 'asc') === 'asc' ? 'gn-btn-primary' : 'gn-muted' }}">
                         0-9
                     </a>
                     <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'no_services', 'sort_dir' => 'desc']) }}"
-                       class="px-2.5 py-1.5 rounded-md font-semibold {{ request('sort_by') === 'no_services' && request('sort_dir') === 'desc' ? 'gn-btn-primary' : 'gn-muted' }}">
+                       class="inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-9 px-1.5 sm:px-2.5 py-1.5 rounded-md font-semibold {{ request('sort_by') === 'no_services' && request('sort_dir') === 'desc' ? 'gn-btn-primary' : 'gn-muted' }}">
                         9-0
                     </a>
                 </div>
 
-                <div class="inline-flex items-center rounded-lg gn-surface-alt p-1 gap-1">
-                    <span class="px-2 gn-muted font-medium">Nama:</span>
+                <div class="inline-flex items-center rounded-lg gn-surface-alt p-1 gap-0.5">
+                    <span class="px-1 text-[11px] sm:text-xs sm:px-2 gn-muted font-medium">Nama:</span>
                     <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'name', 'sort_dir' => 'asc']) }}"
-                       class="px-2.5 py-1.5 rounded-md font-semibold {{ request('sort_by') === 'name' && request('sort_dir', 'asc') === 'asc' ? 'gn-btn-primary' : 'gn-muted' }}">
+                       class="inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-9 px-1.5 sm:px-2.5 py-1.5 rounded-md font-semibold {{ request('sort_by') === 'name' && request('sort_dir', 'asc') === 'asc' ? 'gn-btn-primary' : 'gn-muted' }}">
                         A-Z
                     </a>
                     <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'name', 'sort_dir' => 'desc']) }}"
-                       class="px-2.5 py-1.5 rounded-md font-semibold {{ request('sort_by') === 'name' && request('sort_dir') === 'desc' ? 'gn-btn-primary' : 'gn-muted' }}">
+                       class="inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-9 px-1.5 sm:px-2.5 py-1.5 rounded-md font-semibold {{ request('sort_by') === 'name' && request('sort_dir') === 'desc' ? 'gn-btn-primary' : 'gn-muted' }}">
                         Z-A
                     </a>
                 </div>
 
                 @if(request('sort_by'))
-                    <a href="{{ request()->fullUrlWithQuery(['sort_by' => null, 'sort_dir' => null]) }}" class="px-3 py-1.5 text-xs gn-btn-secondary">
+                    <a href="{{ request()->fullUrlWithQuery(['sort_by' => null, 'sort_dir' => null]) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center sm:min-h-9 px-3 py-1.5 text-xs gn-btn-secondary">
                         Reset urutan
                     </a>
                 @endif
@@ -235,7 +251,7 @@
                                         <span class="font-mono text-[11px] px-1.5 py-0.5 rounded gn-status-pending">{{ $customer->ip_address }}</span>
                                         <button type="button"
                                             data-ip="{{ $customer->ip_address }}"
-                                            onclick="copyCustomerIp(this)"
+                                            onclick="copyWithFeedback(this, this.dataset.ip, 'Alamat IP disalin')"
                                             aria-label="Salin IP {{ $customer->ip_address }}"
                                             class="p-1 gn-muted hover:opacity-80">
                                             <i class="fa-regular fa-copy text-[11px]" aria-hidden="true"></i>
@@ -286,7 +302,7 @@
                                     @if($customer->latitude && $customer->longitude)
                                         <a href="https://www.google.com/maps/place/{{ $customer->latitude }},{{ $customer->longitude }}" target="_blank" rel="noopener noreferrer"
                                            class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] gn-btn-secondary">
-                                            <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Maps
+                                            <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Peta
                                         </a>
                                     @endif
                                     <button type="button"
@@ -299,6 +315,7 @@
                                             class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] gn-btn-secondary">
                                         <i class="fa-solid fa-signal text-[10px]" aria-hidden="true"></i> Ping
                                     </button>
+                                    @if($canCreateTicket)
                                     <button type="button"
                                             data-no-services="{{ $customer->no_services }}"
                                             data-name="{{ $customer->name ?? $customer->customer_name }}"
@@ -309,6 +326,7 @@
                                             class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] gn-btn-primary">
                                         <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i> Tiket
                                     </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -385,11 +403,11 @@
 
                         @if($customer->latitude && $customer->longitude)
                             <a href="https://www.google.com/maps/place/{{ $customer->latitude }},{{ $customer->longitude }}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-xs gn-btn-secondary">
-                                <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Maps
+                                <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Peta
                             </a>
                         @else
                             <button type="button" disabled class="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-xs gn-btn-secondary">
-                                <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Maps
+                                <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Peta
                             </button>
                         @endif
 
@@ -400,10 +418,10 @@
                                 data-ip="{{ $customer->ip_address ?? '' }}"
                                 data-pppoe="{{ $customer->pppoe_user ?? '' }}"
                                 onclick="openPingModalFromEl(this)"
-                                class="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-xs gn-btn-secondary">
+                                class="{{ $canCreateTicket ? '' : 'col-span-full' }} min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-xs gn-btn-secondary">
                             <i class="fa-solid fa-signal" aria-hidden="true"></i> Ping
                         </button>
-
+                        @if($canCreateTicket)
                         <button type="button"
                                 data-no-services="{{ $customer->no_services }}"
                                 data-name="{{ $customer->name ?? $customer->customer_name }}"
@@ -414,6 +432,7 @@
                                 class="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-xs gn-btn-primary">
                             <i class="fa-solid fa-plus" aria-hidden="true"></i> Tiket
                         </button>
+                        @endif
                     </div>
                 </div>
             @empty
@@ -429,15 +448,16 @@
     </div>
 </div>
 
-<div id="quickTicketModal" role="dialog" aria-modal="true" aria-labelledby="quickTicketTitle" class="hidden fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="fixed inset-0 bg-slate-950/60" onclick="document.getElementById('quickTicketModal').classList.add('hidden')"></div>
+@if($canCreateTicket)
+<dialog id="quickTicketModal" aria-modal="true" aria-labelledby="quickTicketTitle" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="fixed inset-0 bg-slate-950/60" onclick="document.getElementById('quickTicketModal').close()"></div>
     <div class="relative gn-surface rounded-b-none sm:rounded-xl shadow-2xl w-full max-w-xl max-h-[90dvh] overflow-y-auto z-10">
         <div class="sticky top-0 border-b p-4 sm:p-5 flex items-center justify-between z-10" style="background-color: var(--gn-surface); border-color: var(--gn-line);">
             <div>
                 <h2 id="quickTicketTitle" class="text-base font-bold">Buat Tiket Gangguan</h2>
                 <p class="text-xs gn-muted">Data pelanggan terisi otomatis dari baris yang dipilih.</p>
             </div>
-            <button type="button" onclick="document.getElementById('quickTicketModal').classList.add('hidden')" aria-label="Tutup modal buat tiket" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+            <button type="button" onclick="document.getElementById('quickTicketModal').close()" aria-label="Tutup modal buat tiket" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
                 <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
         </div>
@@ -478,14 +498,15 @@
             </div>
 
             <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t" style="border-color: var(--gn-line);">
-                <button type="button" onclick="document.getElementById('quickTicketModal').classList.add('hidden')" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">Batal</button>
+                <button type="button" onclick="document.getElementById('quickTicketModal').close()" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">Batal</button>
                 <button type="submit" class="min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary">Buat Tiket</button>
             </div>
         </form>
     </div>
-</div>
+</dialog>
+@endif
 
-<div id="pingDiagnosticModal" role="dialog" aria-modal="true" aria-labelledby="pingDialogTitle" class="hidden fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
+<dialog id="pingDiagnosticModal" aria-modal="true" aria-labelledby="pingDialogTitle" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="fixed inset-0 bg-slate-950/70" onclick="closePingModal()"></div>
     <div class="relative gn-surface rounded-b-none sm:rounded-xl shadow-2xl w-full max-w-xl max-h-[90dvh] overflow-y-auto z-10">
         <div class="sticky top-0 border-b p-4 sm:p-5 flex items-center justify-between z-10" style="background-color: var(--gn-surface); border-color: var(--gn-line);">
@@ -508,7 +529,7 @@
                         <div class="text-xs font-semibold gn-muted">Alamat IP (PPPoE / Queue MikroTik)</div>
                         <div class="flex items-center gap-2 mt-1 flex-wrap">
                             <span id="ping_display_ip" class="font-mono font-bold text-sm sm:text-base">-</span>
-                            <button type="button" id="ping_copy_ip_btn" onclick="copyTargetIp()" aria-label="Salin alamat IP" class="hidden p-1 gn-muted">
+                            <button type="button" id="ping_copy_ip_btn" onclick="copyWithFeedback(this, currentPingIpAddress, 'Alamat IP disalin')" aria-label="Salin alamat IP" class="hidden p-1 gn-muted">
                                 <i class="fa-regular fa-copy text-xs" aria-hidden="true"></i>
                             </button>
                             <span id="ping_ip_badge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-md gn-status-close">MikroTik Live</span>
@@ -568,7 +589,8 @@
             <div class="space-y-1.5">
                 <div class="flex items-center justify-between text-xs gn-muted">
                     <span class="font-semibold">Output ICMP</span>
-                    <button type="button" onclick="copyPingOutput()" class="underline font-semibold" style="color: var(--gn-navy-ink);">
+                    <button type="button" onclick="copyWithFeedback(this, document.getElementById('ping_raw_output').innerText, 'Output ping disalin')" class="inline-flex items-center gap-1.5 underline font-semibold" style="color: var(--gn-navy-ink);">
+                        <i class="fa-regular fa-copy" aria-hidden="true"></i>
                         Salin output
                     </button>
                 </div>
@@ -584,7 +606,7 @@
             </div>
         </div>
     </div>
-</div>
+</dialog>
 
 <script>
 let currentPingCustomerId = null;
@@ -592,27 +614,59 @@ let currentPingNoServices = '';
 let currentPingIpAddress = '';
 let currentPingPppoe = '';
 
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        ['quickTicketModal', 'pingDiagnosticModal'].forEach(id => {
-            document.getElementById(id)?.classList.add('hidden');
-        });
-    }
-});
-
+@if($canCreateTicket)
 function openCreateTicketForCustomer(noServices, name, phone, address, billingId) {
     document.getElementById('qt_no_services').value = noServices || '';
     document.getElementById('qt_customer_name').value = name || '';
     document.getElementById('qt_customer_phone').value = phone || '';
     document.getElementById('qt_customer_address').value = address || '';
     document.getElementById('qt_billing_id').value = billingId || '1';
-    document.getElementById('quickTicketModal').classList.remove('hidden');
+    document.getElementById('quickTicketModal').showModal();
+}
+@endif
+
+const copyResetTimers = new WeakMap();
+
+function copySelectedText(button, text) {
+    // Local HTTP installations may lack the asynchronous Clipboard API.
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.readOnly = true;
+    field.className = 'fixed top-0 left-0 opacity-0 pointer-events-none';
+    (button.closest('dialog') || document.body).appendChild(field);
+    try {
+        field.select();
+        return document.execCommand('copy');
+    } finally {
+        field.remove();
+        button.focus({ preventScroll: true });
+    }
 }
 
-function copyCustomerIp(btn) {
-    if (!btn || !btn.dataset.ip) return;
-    navigator.clipboard.writeText(btn.dataset.ip);
-    window.showToast('IP disalin ke clipboard', 'success');
+async function copyWithFeedback(button, text, message) {
+    if (!text) return;
+    const icon = button.querySelector('i');
+    const restoreIcon = () => {
+        icon.classList.remove('fa-solid', 'fa-check', 'gn-copy-success');
+        icon.classList.add('fa-regular', 'fa-copy');
+    };
+    clearTimeout(copyResetTimers.get(button));
+    restoreIcon();
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+        } else if (!copySelectedText(button, text)) {
+            throw new Error('Copy unavailable');
+        }
+    } catch {
+        window.showToast('Gagal menyalin. Pilih teks dan salin secara manual.', 'error');
+        return;
+    }
+
+    icon.classList.remove('fa-regular', 'fa-copy');
+    icon.classList.add('fa-solid', 'fa-check', 'gn-copy-success');
+    copyResetTimers.set(button, setTimeout(restoreIcon, 1500));
+    window.showToast(message, 'success');
 }
 
 function openPingModalFromEl(btn) {
@@ -626,6 +680,7 @@ function openPingModalFromEl(btn) {
     );
 }
 
+@if($canCreateTicket)
 function openCreateTicketFromEl(btn) {
     if (!btn) return;
     openCreateTicketForCustomer(
@@ -636,19 +691,7 @@ function openCreateTicketFromEl(btn) {
         btn.dataset.billingId || ''
     );
 }
-
-function copyTargetIp() {
-    if (currentPingIpAddress) {
-        navigator.clipboard.writeText(currentPingIpAddress);
-        window.showToast('Alamat IP berhasil disalin', 'success');
-    }
-}
-
-function copyPingOutput() {
-    const raw = document.getElementById('ping_raw_output').innerText;
-    navigator.clipboard.writeText(raw);
-    window.showToast('Output ping disalin ke clipboard', 'success');
-}
+@endif
 
 function openPingModal(customerId, customerName, noServices, ipAddress, pppoeUser) {
     currentPingCustomerId = customerId;
@@ -679,12 +722,12 @@ function openPingModal(customerId, customerName, noServices, ipAddress, pppoeUse
     document.getElementById('ping_target_caller').innerText = '-';
 
     resetPingUI();
-    document.getElementById('pingDiagnosticModal').classList.remove('hidden');
+    document.getElementById('pingDiagnosticModal').showModal();
     executePing();
 }
 
 function closePingModal() {
-    document.getElementById('pingDiagnosticModal')?.classList.add('hidden');
+    document.getElementById('pingDiagnosticModal')?.close();
 }
 
 function setPingBanner(statusClass, iconClass, titleText, subtitleText) {

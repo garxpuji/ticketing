@@ -26,12 +26,14 @@
         || request()->filled('billing_instance_id')
         || request()->filled('technician_id')
         || request()->filled('technician_group_id');
+    $advancedCount = (int) $isDateActive + collect(['status', 'billing_instance_id', 'technician_id', 'technician_group_id'])
+        ->filter(fn ($key) => request()->filled($key))->count();
 @endphp
-<div class="space-y-5">
+<div class="space-y-3 sm:space-y-5">
     <div class="gn-surface p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="gn-page-title">Direktori Tiket Gangguan</h1>
-            <p class="text-xs sm:text-sm gn-muted mt-1">
+            <p class="hidden sm:block text-xs sm:text-sm gn-muted mt-1">
                 @if($user->role === 'technician')
                 Daftar tiket gangguan yang ditugaskan kepada {{ $user->name }}.
                 @else
@@ -40,16 +42,16 @@
             </p>
         </div>
 
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+        <div class="{{ $user->role === 'technician' ? 'hidden sm:flex' : 'flex' }} flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             <a href="{{ route('dashboard') }}"
-                class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-secondary">
+                class="hidden sm:inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-secondary">
                 <i class="fa-solid fa-chart-pie text-xs" aria-hidden="true"></i>
                 <span>Ringkasan</span>
             </a>
 
             @if(in_array($user->role, ['admin', 'operator']))
             <button type="button"
-                onclick="document.getElementById('createTicketModal').classList.remove('hidden')"
+                onclick="document.getElementById('createTicketModal').showModal()"
                 class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-primary">
                 <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
                 <span>Tambah Tiket Baru</span>
@@ -58,7 +60,7 @@
         </div>
     </div>
 
-    <div class="flex items-center gap-2 flex-wrap">
+    <div class="gn-ticket-status grid grid-cols-2 sm:flex items-stretch gap-2 flex-wrap">
         <a href="{{ route('tickets.index', $pillBaseQuery) }}"
             aria-current="{{ !request()->filled('status') ? 'page' : 'false' }}"
             class="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors {{ !request()->filled('status') ? 'gn-btn-primary' : 'gn-btn-secondary' }}">
@@ -91,14 +93,29 @@
         </a>
     </div>
 
-    <div class="gn-surface p-4 sm:p-5">
+    <div class="gn-surface p-3 sm:p-5">
         <form id="ticketFilterForm"
             action="{{ route('tickets.index') }}"
             method="GET"
             data-today="{{ now()->format('Y-m-d') }}"
-            class="space-y-4">
+            class="space-y-3 sm:space-y-4">
             <input type="hidden" name="period" id="ticketPeriodInput" value="{{ $activePeriod }}">
 
+            <div>
+                <label for="ticketFilterSearch" class="block text-xs font-semibold mb-1.5">Pencarian</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 gn-muted pointer-events-none"><i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i></span>
+                    <input type="text" id="ticketFilterSearch" name="search" value="{{ request('search') }}" placeholder="No tiket, nama, layanan..."
+                        class="w-full pl-8 pr-3 py-2 min-h-[44px] sm:min-h-[40px] gn-input text-xs">
+                </div>
+            </div>
+            <button type="button" hidden data-mobile-toggle aria-controls="ticketAdvanced"
+                aria-expanded="{{ $dateError ? 'true' : 'false' }}"
+                class="sm:hidden gn-btn-secondary text-xs min-h-11 w-full">
+                Filter lanjutan @if($advancedCount) ({{ $advancedCount }} aktif) @endif
+                <i class="fa-solid fa-chevron-down ml-1" aria-hidden="true"></i>
+            </button>
+            <div id="ticketAdvanced" class="space-y-4">
             <div class="pb-4 border-b space-y-3" style="border-color: var(--gn-line);">
                 <fieldset class="space-y-2">
                     <legend class="text-xs font-semibold flex items-center gap-2">
@@ -285,21 +302,12 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div>
-                    <label for="ticketFilterSearch" class="block text-xs font-semibold mb-1.5">Pencarian</label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 gn-muted pointer-events-none"><i class="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i></span>
-                        <input type="text" id="ticketFilterSearch" name="search" value="{{ request('search') }}" placeholder="No tiket, nama, layanan..."
-                            class="w-full pl-8 pr-3 py-2 min-h-[44px] sm:min-h-[40px] gn-input text-xs">
-                    </div>
-                </div>
-
-                <div>
                     <label for="ticketFilterStatus" class="block text-xs font-semibold mb-1.5">Status tiket</label>
                     <select id="ticketFilterStatus" name="status" class="w-full px-3 py-2 min-h-[44px] sm:min-h-[40px] gn-input text-xs">
                         <option value="">Semua Status</option>
                         <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending</option>
                         <option value="process" {{ request('status') === 'process' ? 'selected' : '' }}>Dalam Proses</option>
-                        <option value="close" {{ request('status') === 'close' ? 'selected' : '' }}>Selesai (Close)</option>
+                        <option value="close" {{ request('status') === 'close' ? 'selected' : '' }}>Selesai</option>
                     </select>
                 </div>
 
@@ -341,20 +349,21 @@
                 </div>
                 @endif
             </div>
+            </div>
 
-            <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t" style="border-color: var(--gn-line);">
-                <a href="{{ route('tickets.index') }}" class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
+            <div class="flex flex-wrap items-stretch sm:items-center justify-between sm:justify-end gap-2.5 pt-3 border-t" style="border-color: var(--gn-line);">
+                <a href="{{ route('tickets.index') }}" class="inline-flex items-center justify-center min-h-[44px] sm:min-h-[40px] px-3 sm:px-4 py-2 text-xs gn-btn-secondary">
                     Reset
                 </a>
-                <button type="submit" data-loading-text="Memuat tiket..." class="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary">
+                <button type="submit" data-loading-text="Memuat tiket..." class="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 sm:px-5 py-2 text-xs gn-btn-primary">
                     <i class="fa-solid fa-filter text-[11px]" aria-hidden="true"></i>
-                    <span>Terapkan Filter</span>
+                    <span>Terapkan<span class="hidden sm:inline"> Filter</span></span>
                 </button>
             </div>
         </form>
     </div>
 
-    <div class="gn-surface overflow-hidden">
+    <div class="gn-surface gn-ticket-list overflow-hidden">
         <div class="p-4 sm:p-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="border-color: var(--gn-line);">
             <div class="space-y-1">
                 <h2 class="font-bold text-sm sm:text-base">Daftar Tiket Gangguan</h2>
@@ -377,29 +386,29 @@
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs gn-muted hidden sm:inline">Ekspor:</span>
                 <a href="{{ route('tickets.export.csv', request()->query()) }}"
-                    class="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1.5 text-xs gn-btn-secondary">
+                    class="inline-flex items-center gap-1.5 min-h-11 sm:min-h-[36px] px-3 py-1.5 text-xs gn-btn-secondary">
                     <i class="fa-solid fa-file-csv" aria-hidden="true"></i>
                     <span>CSV</span>
                 </a>
                 <a href="{{ route('tickets.export.excel', request()->query()) }}"
-                    class="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1.5 text-xs gn-btn-secondary">
+                    class="inline-flex items-center gap-1.5 min-h-11 sm:min-h-[36px] px-3 py-1.5 text-xs gn-btn-secondary">
                     <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
                     <span>Excel</span>
                 </a>
                 <a href="{{ route('tickets.export.pdf', request()->query()) }}"
                     target="_blank"
-                    class="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-1.5 text-xs gn-btn-secondary">
+                    class="inline-flex items-center gap-1.5 min-h-11 sm:min-h-[36px] px-3 py-1.5 text-xs gn-btn-secondary">
                     <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
                     <span>PDF</span>
                 </a>
             </div>
         </div>
 
-        <div class="block md:hidden divide-y" style="border-color: var(--gn-line);">
+        <div class="gn-ticket-cards divide-y" style="border-color: var(--gn-line);">
             @forelse($tickets as $ticket)
             <div class="p-4 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
-                    <a href="{{ route('tickets.show', $ticket->id) }}" class="font-mono font-bold text-xs underline" style="color: var(--gn-navy-ink);">
+                    <a href="{{ route('tickets.show', $ticket->id) }}" class="inline-flex items-center min-h-11 font-mono font-bold text-xs underline" style="color: var(--gn-navy-ink);">
                         {{ $ticket->ticket_number }}
                     </a>
                     @if($ticket->status === 'pending')
@@ -428,7 +437,7 @@
                         <span>{{ $ticket->assignedTechnician->name ?? 'Belum ditugaskan' }}</span>
                         <span class="block text-[11px] tabular-nums">{{ $ticket->created_at->format('d M Y, H:i') }}</span>
                     </div>
-                    <a href="{{ route('tickets.show', $ticket->id) }}" class="inline-flex items-center justify-center min-h-[40px] px-3.5 py-1.5 text-xs gn-btn-secondary shrink-0">
+                    <a href="{{ route('tickets.show', $ticket->id) }}" class="inline-flex items-center justify-center min-h-11 px-3.5 py-1.5 text-xs gn-btn-secondary shrink-0">
                         Detail
                     </a>
                 </div>
@@ -467,18 +476,18 @@
             @endforelse
         </div>
 
-        <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-xs whitespace-nowrap">
+        <div class="gn-ticket-table">
+            <table class="w-full table-fixed text-left text-xs">
                 <thead class="border-b text-xs font-semibold gn-muted" style="background-color: var(--gn-surface-alt); border-color: var(--gn-line);">
                     <tr>
-                        <th class="py-3 px-4">No. Tiket</th>
-                        <th class="py-3 px-4">Pelanggan</th>
-                        <th class="py-3 px-4">Billing</th>
-                        <th class="py-3 px-4">Kategori & Masalah</th>
-                        <th class="py-3 px-4">Teknisi</th>
-                        <th class="py-3 px-4">Tanggal</th>
-                        <th class="py-3 px-4">Status</th>
-                        <th class="py-3 px-4 text-center">Aksi</th>
+                        <th class="py-3 w-[16%]">No. Tiket</th>
+                        <th class="py-3 w-[13%]">Status</th>
+                        <th class="py-3 w-[16%]">Pelanggan</th>
+                        <th class="py-3 w-[10%]">Billing</th>
+                        <th class="py-3">Kategori & Masalah</th>
+                        <th class="py-3 w-[13%]">Teknisi</th>
+                        <th class="py-3 w-[11%]">Tanggal</th>
+                        <th class="py-3 w-[9%] text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y" style="border-color: var(--gn-line);">
@@ -490,6 +499,17 @@
                             </a>
                         </td>
                         <td class="py-3.5 px-4">
+                            @if($ticket->status === 'pending')
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-pending">Pending</span>
+                            @elseif($ticket->status === 'process')
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-process">Dalam Proses</span>
+                            @elseif($ticket->status === 'close')
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-close">Selesai</span>
+                            @else
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-surface-alt">{{ ucfirst($ticket->status) }}</span>
+                            @endif
+                        </td>
+                        <td class="py-3.5 px-4">
                             <div class="font-semibold">{{ $ticket->customer_name }}</div>
                             <div class="text-[11px] gn-muted font-mono">ID: {{ $ticket->no_services ?? '-' }}</div>
                         </td>
@@ -498,9 +518,9 @@
                                 {{ $ticket->billingInstance->tenant_code ?? '-' }}
                             </span>
                         </td>
-                        <td class="py-3.5 px-4 max-w-xs truncate">
+                        <td class="py-3.5 px-4">
                             <div class="font-semibold">{{ $ticket->category_name ?? 'Gangguan Umum' }}</div>
-                            <div class="text-[11px] gn-muted truncate">{{ $ticket->problem_description }}</div>
+                            <div class="text-[11px] gn-muted line-clamp-2">{{ $ticket->problem_description }}</div>
                         </td>
                         <td class="py-3.5 px-4">
                             @if($ticket->assignedTechnician)
@@ -518,17 +538,6 @@
                         </td>
                         <td class="py-3.5 px-4 gn-muted tabular-nums">
                             {{ $ticket->created_at->format('d M Y, H:i') }}
-                        </td>
-                        <td class="py-3.5 px-4">
-                            @if($ticket->status === 'pending')
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-pending">Pending</span>
-                            @elseif($ticket->status === 'process')
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-process">Dalam Proses</span>
-                            @elseif($ticket->status === 'close')
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-status-close">Selesai</span>
-                            @else
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold gn-surface-alt">{{ ucfirst($ticket->status) }}</span>
-                            @endif
                         </td>
                         <td class="py-3.5 px-4 text-center">
                             <a href="{{ route('tickets.show', $ticket->id) }}" class="inline-flex items-center justify-center px-3 py-1.5 text-xs gn-btn-secondary">

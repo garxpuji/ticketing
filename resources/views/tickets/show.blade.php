@@ -58,7 +58,7 @@
                         <span class="text-sm font-bold block">{{ $ticket->customer_phone ?? '-' }}</span>
                         @if($ticket->customer_phone)
                             <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $ticket->customer_phone) }}" target="_blank" rel="noopener noreferrer"
-                               class="inline-flex items-center gap-1.5 mt-2 min-h-[38px] px-3 py-1.5 text-xs gn-btn-primary">
+                               class="inline-flex items-center gap-1.5 mt-2 min-h-11 sm:min-h-[38px] px-3 py-1.5 text-xs gn-btn-primary">
                                 <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
                                 <span>Hubungi via WhatsApp</span>
                             </a>

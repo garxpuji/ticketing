@@ -29,7 +29,7 @@
 
             @if(in_array($user->role, ['admin', 'operator']))
             <button type="button"
-                onclick="document.getElementById('createTicketModal').classList.remove('hidden')"
+                onclick="document.getElementById('createTicketModal').showModal()"
                 class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-primary">
                 <i class="fa-solid fa-plus text-xs" aria-hidden="true"></i>
                 <span>Tambah Tiket Baru</span>
@@ -38,7 +38,7 @@
         </div>
     </div>
 
-    <section aria-label="Antrean tiket saat ini" class="grid grid-cols-1 md:grid-cols-12 gap-4">
+    <section aria-label="Antrean tiket saat ini" class="gn-dashboard-stats grid grid-cols-1 md:grid-cols-12 gap-4">
         <div class="md:col-span-6 lg:col-span-5 gn-surface p-4 sm:p-5 flex flex-col justify-between gap-4 relative overflow-hidden">
             <div class="absolute inset-y-0 left-0 w-1" style="background-color: var(--gn-orange);" aria-hidden="true"></div>
             <div>
@@ -64,7 +64,7 @@
 
         <div class="md:col-span-6 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <a href="{{ route('tickets.index', ['status' => 'close']) }}"
-                class="gn-surface p-4 sm:p-5 flex flex-col justify-between gap-3 transition-colors hover:border-[var(--gn-navy)]">
+                class="gn-surface p-4 sm:p-5 flex flex-col justify-between gap-3 hover:border-[var(--gn-navy)]">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-semibold gn-muted">Tiket Selesai</span>
                     <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-close tabular-nums">{{ $completionRate }}%</span>
@@ -74,7 +74,7 @@
             </a>
 
             <a href="{{ route('tickets.index') }}"
-                class="gn-surface p-4 sm:p-5 flex flex-col justify-between gap-3 transition-colors hover:border-[var(--gn-navy)]">
+                class="gn-surface p-4 sm:p-5 flex flex-col justify-between gap-3 hover:border-[var(--gn-navy)]">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-semibold gn-muted">Total Tercatat</span>
                     <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold" style="background-color: var(--gn-navy-tint); color: var(--gn-navy-ink);">Semua status</span>
@@ -91,13 +91,12 @@
                 <h2 class="font-bold text-sm sm:text-base">Komposisi status tiket saat ini</h2>
                 <p class="text-xs gn-muted mt-0.5">Perbandingan jumlah tiket Pending, Dalam Proses, dan Selesai.</p>
 
-                <div class="relative h-52 sm:h-56 mt-4 flex items-center justify-center">
+                <div hidden class="relative h-52 sm:h-56 mt-4">
                     <canvas id="ticketVolumesChart"
-                        aria-label="Diagram donat komposisi status tiket"
+                        aria-hidden="true"
                         data-pending="{{ $pendingCount }}"
                         data-process="{{ $processCount }}"
-                        data-close="{{ $closeCount }}"
-                        data-total="{{ max(1, $totalCount) }}"></canvas>
+                        data-close="{{ $closeCount }}"></canvas>
                 </div>
             </div>
 
@@ -122,13 +121,28 @@
                 <h2 class="font-bold text-sm sm:text-base">Tiket masuk vs selesai (7 hari terakhir)</h2>
                 <p class="text-xs gn-muted mt-0.5">Jumlah laporan harian dibanding tiket yang ditutup pada hari yang sama.</p>
 
-                <div class="relative h-52 sm:h-56 mt-4">
+                <div hidden class="relative h-52 sm:h-56 mt-4">
                     <canvas id="ticketTrendChart"
-                        aria-label="Grafik batang tiket masuk dan selesai 7 hari terakhir"
+                        aria-hidden="true"
                         data-labels='@json($trendLabels)'
                         data-created='@json($trendCreated)'
                         data-closed='@json($trendClosed)'></canvas>
                 </div>
+                <table id="trendSummary" class="mt-4 w-full text-xs text-right tabular-nums">
+                    <caption class="sr-only">Jumlah tiket per hari selama tujuh hari terakhir</caption>
+                    <thead class="gn-muted">
+                        <tr><th class="text-left">Hari</th><th>Masuk</th><th>Selesai</th></tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        @foreach($trendLabels as $index => $day)
+                        <tr>
+                            <th class="py-1.5 text-left" scope="row">{{ $day }}</th>
+                            <td>{{ $trendCreated[$index] }}</td>
+                            <td>{{ $trendClosed[$index] }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs gn-muted" style="border-color: var(--gn-line);">
@@ -139,7 +153,7 @@
                     Belum ada tiket gangguan tercatat.
                     @endif
                 </span>
-                <a href="{{ route('tickets.index', ['period' => 'week']) }}" class="font-semibold underline" style="color: var(--gn-navy-ink);">
+                <a href="{{ route('tickets.index', ['period' => 'week']) }}" class="inline-flex items-center min-h-11 sm:min-h-0 font-semibold underline" style="color: var(--gn-navy-ink);">
                     Lihat tiket minggu ini
                 </a>
             </div>
@@ -149,115 +163,5 @@
 
 @include('tickets.partials.create-modal')
 
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const donutCtx = document.getElementById('ticketVolumesChart');
-        if (donutCtx && typeof Chart !== 'undefined') {
-            const isDark = document.documentElement.classList.contains('dark');
-            const pending = parseInt(donutCtx.dataset.pending || '0', 10);
-            const process = parseInt(donutCtx.dataset.process || '0', 10);
-            const close = parseInt(donutCtx.dataset.close || '0', 10);
-            const total = pending + process + close;
-
-            new Chart(donutCtx, {
-                type: 'doughnut',
-                data: {
-                    labels: total > 0 ? ['Pending', 'Dalam Proses', 'Selesai'] : ['Belum Ada Tiket'],
-                    datasets: [{
-                        data: total > 0 ? [pending, process, close] : [1],
-                        backgroundColor: total > 0 ? ['#0284C7', '#D97706', '#15803D'] : ['#64748B'],
-                        borderWidth: 2,
-                        borderColor: isDark ? '#12192E' : '#FFFFFF',
-                        hoverOffset: 4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    cutout: '68%',
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                label: function(context) {
-                                    if (total === 0) return ' Belum ada data tiket';
-                                    const val = context.raw || 0;
-                                    const pct = ((val / total) * 100).toFixed(1);
-                                    return ` ${context.label}: ${val} tiket (${pct}%)`;
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-        }
-
-        const trendCtx = document.getElementById('ticketTrendChart');
-        if (trendCtx && typeof Chart !== 'undefined') {
-            const isDark = document.documentElement.classList.contains('dark');
-            const gridColor = isDark ? 'rgba(184, 196, 220, 0.12)' : 'rgba(18, 24, 43, 0.08)';
-            const textColor = isDark ? '#B8C4DC' : '#4A5568';
-
-            let labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-            let createdData = [0, 0, 0, 0, 0, 0, 0];
-            let closedData = [0, 0, 0, 0, 0, 0, 0];
-
-            try {
-                if (trendCtx.dataset.labels) labels = JSON.parse(trendCtx.dataset.labels);
-                if (trendCtx.dataset.created) createdData = JSON.parse(trendCtx.dataset.created);
-                if (trendCtx.dataset.closed) closedData = JSON.parse(trendCtx.dataset.closed);
-            } catch (e) {}
-
-            new Chart(trendCtx, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: 'Tiket Masuk',
-                            data: createdData,
-                            backgroundColor: isDark ? '#5B74E8' : '#1E2B7A',
-                            borderRadius: 4
-                        },
-                        {
-                            label: 'Tiket Selesai',
-                            data: closedData,
-                            backgroundColor: isDark ? '#F59B42' : '#B84E07',
-                            borderRadius: 4
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        x: {
-                            grid: { display: false },
-                            ticks: { color: textColor, font: { size: 11 } }
-                        },
-                        y: {
-                            beginAtZero: true,
-                            grid: { color: gridColor },
-                            ticks: { color: textColor, font: { size: 11 }, stepSize: 1, precision: 0 }
-                        }
-                    },
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                            align: 'end',
-                            labels: { boxWidth: 12, boxHeight: 12, color: textColor, font: { size: 11, weight: '600' } }
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function(context) {
-                                    return ` ${context.dataset.label}: ${context.raw} tiket`;
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-        }
-    });
-</script>
+@vite('resources/js/dashboard.js')
 @endsection

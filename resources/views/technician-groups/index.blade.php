@@ -27,7 +27,7 @@
             <div class="text-2xl font-extrabold mt-1 tabular-nums">{{ $activeGroups }}</div>
         </div>
         <div class="gn-surface p-4">
-            <div class="text-xs font-semibold gn-muted">Telegram terhubung</div>
+            <div class="text-xs font-semibold gn-muted">Grup dengan ID Telegram</div>
             <div class="text-2xl font-extrabold mt-1 tabular-nums" style="color: var(--gn-navy-ink);">{{ $connectedTelegram }}</div>
         </div>
         <div class="gn-surface p-4">
@@ -211,7 +211,7 @@
     </div>
 </div>
 
-<div id="createModal" role="dialog" aria-modal="true" aria-labelledby="createGroupTitle" class="fixed inset-0 z-50 hidden bg-slate-950/60 overflow-y-auto flex items-center justify-center p-4">
+<dialog id="createModal" aria-modal="true" aria-labelledby="createGroupTitle" class="fixed inset-0 z-50 bg-slate-950/60 overflow-y-auto flex items-center justify-center p-4">
     <div class="gn-surface w-full max-w-lg shadow-2xl overflow-hidden">
         <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--gn-line);">
             <h2 id="createGroupTitle" class="font-bold text-base">Tambah Grup Teknisi Baru</h2>
@@ -254,9 +254,9 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
-<div id="editModal" role="dialog" aria-modal="true" aria-labelledby="editGroupTitle" class="fixed inset-0 z-50 hidden bg-slate-950/60 overflow-y-auto flex items-center justify-center p-4">
+<dialog id="editModal" aria-modal="true" aria-labelledby="editGroupTitle" class="fixed inset-0 z-50 bg-slate-950/60 overflow-y-auto flex items-center justify-center p-4">
     <div class="gn-surface w-full max-w-lg shadow-2xl overflow-hidden">
         <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--gn-line);">
             <h2 id="editGroupTitle" class="font-bold text-base">Edit Grup Teknisi</h2>
@@ -300,23 +300,16 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
 @push('scripts')
 <script>
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        closeCreateModal();
-        closeEditModal();
-    }
-});
-
 function openCreateModal() {
-    document.getElementById('createModal').classList.remove('hidden');
+    document.getElementById('createModal').showModal();
 }
 
 function closeCreateModal() {
-    document.getElementById('createModal').classList.add('hidden');
+    document.getElementById('createModal').close();
 }
 
 function openEditModalFromEl(btn) {
@@ -337,11 +330,11 @@ function openEditModal(group) {
     document.getElementById('edit_is_active').checked = !!group.is_active;
 
     document.getElementById('editForm').action = `/technician-groups/${group.id}`;
-    document.getElementById('editModal').classList.remove('hidden');
+    document.getElementById('editModal').showModal();
 }
 
 function closeEditModal() {
-    document.getElementById('editModal').classList.add('hidden');
+    document.getElementById('editModal').close();
 }
 
 function testTelegram(groupId, btn) {

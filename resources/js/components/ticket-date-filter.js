@@ -72,6 +72,7 @@ export function initTicketDateFilter() {
 
     function showError(message) {
         if (!errorBox || !errorText) return;
+        form.querySelector('[aria-controls="ticketAdvanced"]')?.setAttribute('aria-expanded', 'true');
         errorText.textContent = message;
         errorBox.classList.remove('hidden');
     }

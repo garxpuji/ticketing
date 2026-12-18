@@ -1,0 +1,193 @@
+/* Preserve focus even when motion is disabled. */
+.gn-input:focus {
+    border-color: var(--gn-focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gn-focus) 14%, transparent);
+}
+
+#globalToastContainer {
+    max-width: min(24rem, 100vw - 2rem);
+    overflow-wrap: anywhere;
+}
+
+.gn-copy-success {
+    color: var(--gn-close-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root {
+        --gn-colors: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+        --gn-control: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    body, header, footer, .gn-mobile-bottom-nav, .gn-page-title, .gn-muted,
+    .gn-surface, .gn-surface-alt, .gn-stat-card, [class*="gn-status-"],
+    thead, .divide-y > div {
+        transition: var(--gn-colors);
+    }
+
+    /* Restoring a saved sidebar width should be instant. */
+    #desktopSidebar {
+        transition: var(--gn-colors), width var(--rail-duration, 0ms) ease-in-out;
+    }
+
+    #desktopSidebar.gn-sidebar-interactive {
+        --rail-duration: 220ms;
+    }
+
+    #desktopSidebar .gn-sidebar-group-label {
+        white-space: nowrap;
+        overflow: hidden;
+    }
+
+    /* Native dialogs keep their built-in Escape and focus handling during the fade. */
+    dialog:not(#mobileMenuDrawer) {
+        --panel-time: 180ms;
+        --panel-start: scale(0.98);
+        transition: opacity var(--panel-time) ease, display var(--panel-time) allow-discrete,
+            overlay var(--panel-time) allow-discrete;
+    }
+
+    dialog:not(#mobileMenuDrawer) > .gn-surface,
+    #odpLightboxModal > .relative {
+        transition: transform var(--panel-time) ease-out, var(--gn-colors);
+    }
+
+    @media (width < 40rem) {
+        dialog:not(#mobileMenuDrawer) {
+            --panel-time: 200ms;
+            --panel-start: translateY(12px);
+        }
+    }
+
+    #mobileMenuDrawer {
+        transition: translate 220ms ease-out, display 220ms allow-discrete, overlay 220ms allow-discrete;
+    }
+
+    #mobileMenuDrawer::backdrop {
+        transition: opacity 220ms ease, display 220ms allow-discrete, overlay 220ms allow-discrete;
+    }
+
+    #mobileMenuDrawer:not([open]) { translate: -100% 0; }
+    #mobileMenuDrawer:not([open])::backdrop, dialog:not(#mobileMenuDrawer):not([open]) { opacity: 0; }
+    dialog:not([open]) > .gn-surface,
+    #odpLightboxModal:not([open]) > .relative { transform: var(--panel-start); }
+
+    @starting-style {
+        #mobileMenuDrawer[open] { translate: -100% 0; }
+        #mobileMenuDrawer[open]::backdrop, dialog[open]:not(#mobileMenuDrawer) { opacity: 0; }
+        dialog[open]:not(#mobileMenuDrawer) > .gn-surface,
+        #odpLightboxModal[open] > .relative { transform: var(--panel-start); }
+    }
+
+    .gn-btn-primary, .gn-btn-secondary, .gn-btn-danger, .gn-nav-item,
+    .map-action-btn, .map-status-pill, .billing-combobox-btn {
+        transition: var(--gn-control), scale 120ms ease-out;
+    }
+
+    :is(.gn-btn-primary, .gn-btn-secondary, .gn-btn-danger, .map-action-btn, .map-status-pill):not(:disabled):active {
+        scale: 0.985;
+    }
+
+    .gn-input {
+        transition: border-color 150ms ease, box-shadow 150ms ease, background-color 200ms ease, color 200ms ease;
+    }
+
+    .gn-dashboard-stats .gn-surface, .gn-customer-status > a {
+        transition: translate 180ms ease-out, box-shadow 180ms ease-out, var(--gn-colors);
+    }
+
+    .gn-dashboard-stats .gn-surface {
+        animation: gn-stat-in 180ms ease-out;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .gn-dashboard-stats a.gn-surface:hover, .gn-customer-status > a:hover {
+            translate: 0 -2px;
+            box-shadow: 0 4px 12px rgb(12 22 60 / 9%);
+        }
+    }
+
+    .searchable-select-panel, .billing-dropdown-menu, #mapSearchResults, #customerLiveSearchResults {
+        animation: gn-dropdown-in 150ms ease-out;
+    }
+
+    .searchable-select-panel.bottom-full {
+        --gn-drop-start: 4px;
+    }
+
+    [data-mobile-toggle] .fa-chevron-down {
+        transition: transform 200ms ease;
+    }
+
+    tbody > tr {
+        transition: background-color 120ms ease, border-color 200ms ease;
+    }
+
+    tbody > tr:is(:hover, :active, :focus-within) {
+        background-color: color-mix(in srgb, var(--gn-navy-ink) 5%, transparent);
+    }
+
+    .gn-toast {
+        animation: gn-toast-in 220ms ease-out;
+    }
+
+    .gn-toast.is-leaving {
+        animation: gn-toast-out 220ms ease forwards;
+        pointer-events: none;
+    }
+
+    .odp-progress-bar.is-visible {
+        transform-origin: left center;
+        animation: gn-fill 350ms ease-out;
+    }
+
+    .gn-mobile-bottom-nav .gn-nav-item.is-active::before {
+        animation: gn-marker-in 180ms ease-out;
+    }
+
+    .gn-copy-success {
+        animation: gn-check-in 150ms ease-out;
+    }
+
+    [data-theme-toggled] .gn-theme-toggle i {
+        animation: gn-icon-in 200ms ease-out;
+    }
+
+    /* Keep the loading label visible when a request takes longer. */
+    :root .fa-spin {
+        animation-duration: 900ms;
+        animation-iteration-count: 5;
+    }
+}
+
+@keyframes gn-stat-in {
+    from { opacity: 0.65; }
+}
+
+@keyframes gn-dropdown-in {
+    from { opacity: 0; translate: 0 var(--gn-drop-start, -4px); }
+}
+
+@keyframes gn-toast-in {
+    from { opacity: 0; translate: 12px 0; }
+}
+
+@keyframes gn-toast-out {
+    to { opacity: 0; }
+}
+
+@keyframes gn-fill {
+    from { scale: 0 1; }
+}
+
+@keyframes gn-marker-in {
+    from { opacity: 0; scale: 1 0.45; }
+}
+
+@keyframes gn-check-in {
+    from { opacity: 0.4; scale: 0.86; }
+}
+
+@keyframes gn-icon-in {
+    from { opacity: 0.5; rotate: -28deg; }
+}

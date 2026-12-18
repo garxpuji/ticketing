@@ -1,6 +1,6 @@
 # Gayuhnet Central Ticketing Design Direction
 
-Dial: ENERGY 1 / RHYTHM 2 / MOTION 1
+Dial: ENERGY 1 / RHYTHM 2 / MOTION 2
 
 ## Brand Identity
 - Product: Central Ticketing & ISP Field Operations (Gayuhnet)
@@ -45,7 +45,8 @@ Two core colors (neutral navy-slate + Gayuhnet Navy) and one deliberate accent (
 - Page title scale: fluid `clamp(1.25rem, 1.05rem + 0.8vw, 1.625rem)`.
 - Labels: sentence case (`text-xs font-semibold`), no wide-tracked shouting all-caps headings.
 - Radii: `12px` (`rounded-xl`) on panels/modals, `8px` (`rounded-lg`) on buttons/inputs/nav rows, `6px` (`rounded-md`) on status chips.
-- Elevation: flat surfaces separated by hairline borders. Shadows appear only on floating menus and modals.
+- Elevation: flat surfaces separated by hairline borders. Reserve shadows for menus, dialogs, and subtle hover feedback on linked statistics.
 - Glassmorphism: modal backdrop only (1 element max).
-- Motion: hover, focus, and active states only; zero endless pulse/bounce/glow loops; full `prefers-reduced-motion: reduce` compliance.
+- Motion clarifies state changes. Use 120–150 ms for controls, 180–220 ms for panels and navigation, 350 ms for port capacity, and 400 ms for the initial chart draw. Keep displacement small and preserve keyboard focus.
+- Show busy indicators only during work. Skip decorative motion, including chart animation, when `prefers-reduced-motion: reduce` is active.
 - Identity motif: 3px Gayuhnet Orange left active marker on active navigation item and clean navy primary actions.

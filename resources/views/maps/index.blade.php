@@ -159,7 +159,7 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto lg:ml-0">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0 w-full lg:w-auto">
                 <button type="button" onclick="centerMapOnMarkers()" class="map-action-btn" title="Pusatkan peta ke seluruh titik pelanggan">
                     <i class="fa-solid fa-crosshairs" style="color: var(--gn-navy-ink);" aria-hidden="true"></i>
                     <span>Pusatkan</span>
@@ -184,7 +184,7 @@
                     <input type="hidden" name="tenant_code" value="{{ $syncTenant }}">
                     <button type="submit" class="map-action-btn btn-sync" title="Sinkronisasi data pelanggan dari server billing">
                         <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                        <span>Sync Tabel</span>
+                        <span>Sinkronkan data</span>
                     </button>
                 </form>
                 @endif
@@ -359,7 +359,7 @@
                     @endif
                     <div class="flex items-center justify-between gap-2 pt-1">
                         @if($phoneClean)
-                            <a href="https://wa.me/{{ $phoneClean }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold" style="color: var(--gn-navy-ink);">
+                            <a href="https://wa.me/{{ $phoneClean }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center gap-1.5 text-xs font-mono font-semibold" style="color: var(--gn-navy-ink);">
                                 <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
                                 <span>+{{ $phoneClean }}</span>
                             </a>
@@ -420,7 +420,7 @@
                             </td>
                             <td class="px-4 py-3.5 whitespace-nowrap">
                                 @if($phoneClean)
-                                    <a href="https://wa.me/{{ $phoneClean }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-mono text-xs font-semibold hover:underline" style="color: var(--gn-navy-ink);">
+                                    <a href="https://wa.me/{{ $phoneClean }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center gap-1 font-mono text-xs font-semibold hover:underline" style="color: var(--gn-navy-ink);">
                                         <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i>
                                         <span>+{{ $phoneClean }}</span>
                                     </a>
@@ -483,7 +483,7 @@
     </div>
 </div>
 
-<div id="tandaiModal" role="dialog" aria-modal="true" aria-labelledby="tandaiModalTitle" onclick="if(event.target === this) closeTandaiModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
+<dialog id="tandaiModal" aria-modal="true" aria-labelledby="tandaiModalTitle" onclick="if(event.target === this) closeTandaiModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
     <div class="gn-surface w-full max-w-lg shadow-2xl p-5 space-y-4">
         <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--gn-line);">
             <h2 id="tandaiModalTitle" class="font-bold text-base">Tandai Titik GPS Pelanggan</h2>
@@ -531,9 +531,9 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
-<div id="editCoordinatesModal" role="dialog" aria-modal="true" aria-labelledby="editCoordsTitle" onclick="if(event.target === this) closeEditModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
+<dialog id="editCoordinatesModal" aria-modal="true" aria-labelledby="editCoordsTitle" onclick="if(event.target === this) closeEditModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
     <div class="gn-surface w-full max-w-lg shadow-2xl p-5 space-y-4">
         <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--gn-line);">
             <h2 id="editCoordsTitle" class="font-bold text-base">Edit Koordinat GPS Pelanggan</h2>
@@ -592,7 +592,7 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
 <div id="pickingBanner" class="hidden fixed top-16 inset-x-4 sm:inset-x-0 sm:mx-auto sm:w-fit z-50 px-4 py-3 rounded-xl shadow-2xl border flex items-center gap-3" style="background-color: var(--gn-navy); color: #ffffff; border-color: var(--gn-orange);">
     <i class="fa-solid fa-map-pin text-sm shrink-0" style="color: var(--gn-orange);" aria-hidden="true"></i>
@@ -653,7 +653,7 @@ function escapeHtml(str) {
 function buildPopupContent(cust) {
     const lat = parseFloat(cust.latitude);
     const lng = parseFloat(cust.longitude);
-    const statusClass = (cust.status || 'active').toLowerCase();
+    const { label, badge: statusBadgeClass } = customerStatus(cust.status);
 
     let phoneClean = cust.phone ? String(cust.phone).replace(/[^0-9]/g, '') : '';
     if (phoneClean && phoneClean.startsWith('0')) {
@@ -663,19 +663,12 @@ function buildPopupContent(cust) {
     const safeNoServices = escapeHtml(cust.no_services);
     const safeName = escapeHtml(cust.name);
     const safeAddress = escapeHtml(cust.address || '-');
-    const safeStatus = escapeHtml(cust.status || 'Aktif');
+    const safeStatus = escapeHtml(label);
     const safeOdp = escapeHtml(cust.odp_name || '');
     const tenantTag = cust.billing_node_id && bMap[cust.billing_node_id]
         ? `[${escapeHtml(bMap[cust.billing_node_id].tenant_code)}]`
         : '';
 
-    const statusBadgeClass = statusClass === 'active'
-        ? 'gn-status-close'
-        : statusClass === 'isolated'
-            ? 'gn-status-process'
-            : statusClass === 'free'
-                ? 'gn-status-pending'
-                : 'gn-status-danger';
 
     return `
         <div class="p-3.5 space-y-2 text-xs font-sans min-w-[240px]">
@@ -699,7 +692,7 @@ function buildPopupContent(cust) {
                     <i class="fa-brands fa-whatsapp text-sm" aria-hidden="true"></i> <span>WA</span>
                 </a>` : ''}
                 <a href="https://www.google.com/maps/place/${encodeURIComponent(lat)},${encodeURIComponent(lng)}" target="_blank" rel="noopener noreferrer" class="popup-maps-btn py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 border" style="border-color: var(--gn-control-border);">
-                    <i class="fa-solid fa-location-arrow" aria-hidden="true"></i> <span>Maps</span>
+                    <i class="fa-solid fa-location-arrow" aria-hidden="true"></i> <span>Peta</span>
                 </a>
                 ${canEditCoordinates ? `
                 <button type="button" onclick="openEditModal(${cust.id})" class="popup-edit-btn py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1.5 text-center" title="Edit Titik Koordinat GPS Pelanggan">
@@ -722,6 +715,7 @@ function initCustomerMap() {
         zoomControl: true,
         attributionControl: true
     }).setView([defaultLat, defaultLng], defaultZoom);
+    new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe(map.getContainer());
 
     osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -776,6 +770,10 @@ function initCustomerMap() {
         });
 
         const marker = L.marker([lat, lng], { icon: pinIcon });
+        marker.on('add', () => {
+            const label = [cust.name, cust.no_services, customerStatus(cust.status).label].filter(Boolean).join(', ');
+            marker.getElement()?.setAttribute('aria-label', 'Pelanggan ' + label);
+        });
         marker.bindPopup(buildPopupContent(cust));
 
         customerMarkersMap.set(Number(cust.id), marker);
@@ -988,20 +986,13 @@ function performMarkedCustomerSearch(query) {
     `;
 
     matches.forEach(cust => {
-        const statusClass = (cust.status || 'active').toLowerCase();
+        const { label, badge: statusBadgeClass } = customerStatus(cust.status);
         const tenantTag = cust.billing_node_id && bMap[cust.billing_node_id]
             ? `[${escapeHtml(bMap[cust.billing_node_id].tenant_code)}]`
             : '';
 
         const highlightedName = highlightMatchText(cust.name, query);
         const highlightedNoServices = highlightMatchText(cust.no_services, query);
-        const statusBadgeClass = statusClass === 'active'
-            ? 'gn-status-close'
-            : statusClass === 'isolated'
-                ? 'gn-status-process'
-                : statusClass === 'free'
-                    ? 'gn-status-pending'
-                    : 'gn-status-danger';
 
         html += `
             <button type="button" onclick="selectCustomerFromSearch(${cust.id})" class="w-full text-left p-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors flex items-start justify-between gap-2">
@@ -1016,7 +1007,7 @@ function performMarkedCustomerSearch(query) {
                     </div>
                 </div>
                 <div class="flex flex-col items-end gap-1 shrink-0">
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${statusBadgeClass}">${escapeHtml(cust.status || 'Aktif')}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${statusBadgeClass}">${escapeHtml(label)}</span>
                     ${cust.odp_name ? `<span class="text-[10px] font-mono gn-surface-alt px-1.5 rounded">${escapeHtml(cust.odp_name)}</span>` : ''}
                 </div>
             </button>
@@ -1225,12 +1216,12 @@ function openEditModal(customerId) {
     const feedback = document.getElementById('smartPasteFeedback');
     if (feedback) feedback.classList.add('hidden');
 
-    modal.classList.remove('hidden');
+    modal.showModal();
 }
 
 function closeEditModal() {
     const modal = document.getElementById('editCoordinatesModal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) modal.close();
 
     stopPickingMode();
 
@@ -1262,7 +1253,7 @@ function startPickingOnMap() {
     const banner = document.getElementById('pickingBanner');
     const mapContainer = document.getElementById('customerMap');
 
-    if (modal) modal.classList.add('hidden');
+    if (modal) modal.close();
     if (banner) banner.classList.remove('hidden');
     if (mapContainer) mapContainer.classList.add('cursor-crosshair-map');
 
@@ -1278,7 +1269,7 @@ function startPickingOnMap() {
 
             stopPickingMode();
 
-            if (modal) modal.classList.remove('hidden');
+            if (modal) modal.showModal();
             showMapToast('Koordinat ' + clickedLat + ', ' + clickedLng + ' dipilih dari peta.', 'success');
         };
 
@@ -1290,7 +1281,7 @@ function cancelPickingOnMap() {
     stopPickingMode();
     const modal = document.getElementById('editCoordinatesModal');
     if (modal && document.getElementById('editCustomerId').value) {
-        modal.classList.remove('hidden');
+        modal.showModal();
     }
 }
 
@@ -1511,20 +1502,18 @@ function openTandaiModal(id, name, noServices, address) {
         document.getElementById('modalCustomerAddress').value = address;
         document.getElementById('modalLatitude').value = '';
         document.getElementById('modalLongitude').value = '';
-        modal.classList.remove('hidden');
+        modal.showModal();
     }
 }
 
 function closeTandaiModal() {
     const modal = document.getElementById('tandaiModal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) modal.close();
 }
 
 document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) {
         closeBillingDropdown();
-        closeTandaiModal();
-        closeEditModal();
         const resultsContainer = document.getElementById('mapSearchResults');
         if (resultsContainer) resultsContainer.classList.add('hidden');
     }

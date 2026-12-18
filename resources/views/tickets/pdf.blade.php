@@ -2,18 +2,23 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Tiket Gangguan - MANAGEMENT TICKET</title>
+    <title>Laporan Tiket Gangguan Gayuhnet</title>
     <link rel="stylesheet" href="{{ public_path('css/pdf.css') }}">
 </head>
 <body>
+    @php($statusLabels = ['pending' => 'Pending', 'process' => 'Dalam Proses', 'close' => 'Selesai'])
+    <div class="footer">
+        <span class="page-number">Halaman </span>
+        Gayuhnet &copy; {{ date('Y') }} · Laporan Tiket Gangguan
+    </div>
     <table class="header-table">
         <tr>
             <td style="width: 70%;">
-                <div class="header-title">MANAGEMENT TICKET</div>
-                <div class="header-subtitle">Laporan Rekapitulasi Data Tiket Gangguan Pelanggan (Multi-Tenant 60 Billing)</div>
+                <div class="header-title">Gayuhnet</div>
+                <div class="header-subtitle">Laporan Tiket Gangguan Pelanggan</div>
             </td>
             <td style="width: 30%; text-align: right;">
-                <div style="font-size: 9px; color: #64748b;">
+                <div style="font-size: 9px; color: #4a5568;">
                     Dicetak: <strong>{{ date('d M Y, H:i') }} WIB</strong><br>
                     Oleh: <strong>{{ auth()->user()->name }} ({{ ucfirst(auth()->user()->role) }})</strong>
                 </div>
@@ -27,7 +32,7 @@
                 <strong>Periode:</strong> {{ $periodLabel ?? 'Semua waktu' }}
             </td>
             <td style="width: 18%;">
-                <strong>Status:</strong> {{ request('status') ? ucfirst(request('status')) : 'Semua Status' }}
+                <strong>Status:</strong> {{ $statusLabels[request('status')] ?? 'Semua Status' }}
             </td>
             <td style="width: 24%;">
                 <strong>Billing:</strong>
@@ -59,13 +64,13 @@
                 <th style="width: 25px;" class="text-center">No</th>
                 <th style="width: 70px;">Tanggal</th>
                 <th style="width: 95px;">No Tiket</th>
-                <th style="width: 100px;">Billing Gayuh</th>
+                <th style="width: 100px;">Billing</th>
                 <th style="width: 80px;">No Layanan</th>
                 <th style="width: 110px;">Pelanggan</th>
                 <th style="width: 80px;">No WA</th>
                 <th>Laporan Gangguan</th>
                 <th style="width: 90px;">Teknisi</th>
-                <th style="width: 55px;" class="text-center">Status</th>
+                <th style="width: 76px;" class="text-center">Status</th>
             </tr>
         </thead>
         <tbody>
@@ -81,44 +86,29 @@
                 <td>
                     <strong>{{ $ticket->customer_name }}</strong>
                     @if($ticket->customer_address)
-                        <div style="font-size: 8px; color: #64748b; margin-top: 2px;">{{ Str::limit($ticket->customer_address, 40) }}</div>
+                        <div style="font-size: 9px; color: #4a5568; margin-top: 2px;">{{ Str::limit($ticket->customer_address, 40) }}</div>
                     @endif
                 </td>
                 <td class="font-mono">{{ $ticket->customer_phone ?? '-' }}</td>
                 <td>
                     <div style="font-weight: bold; color: #1e293b;">{{ $ticket->keterangan_laporan }}</div>
                     @if($ticket->action_remark && $ticket->action_remark !== '-')
-                        <div style="font-size: 8px; color: #15803d; margin-top: 3px;"><strong>Action:</strong> {{ Str::limit($ticket->action_remark, 90) }}</div>
+                        <div style="font-size: 9px; color: #166534; margin-top: 3px;"><strong>Tindakan:</strong> {{ Str::limit($ticket->action_remark, 90) }}</div>
                     @endif
                 </td>
                 <td>{{ $ticket->assignedTechnician->name ?? 'Belum ditugaskan' }}</td>
                 <td class="text-center">
-                    @if($ticket->status === 'pending')
-                        <span class="badge badge-pending">Pending</span>
-                    @elseif($ticket->status === 'process')
-                        <span class="badge badge-process">Proses</span>
-                    @else
-                        <span class="badge badge-close">Close</span>
-                    @endif
+                    <span class="badge badge-{{ $ticket->status }}">{{ $statusLabels[$ticket->status] ?? $ticket->status }}</span>
                 </td>
             </tr>
             @empty
             <tr>
-                <td colspan="10" class="text-center" style="padding: 20px; color: #94a3b8;">
+                <td colspan="10" class="text-center" style="padding: 20px; color: #4a5568;">
                     Tidak ada data tiket yang memenuhi filter pencarian.
                 </td>
             </tr>
             @endforelse
         </tbody>
     </table>
-
-    <div class="footer">
-        <table style="width: 100%;">
-            <tr>
-                <td style="text-align: left;">MANAGEMENT TICKET &copy; {{ date('Y') }} - Dokumen ini dicetak secara otomatis dari sistem.</td>
-                <td style="text-align: right;">Halaman <span class="page-number"></span></td>
-            </tr>
-        </table>
-    </div>
 </body>
 </html>

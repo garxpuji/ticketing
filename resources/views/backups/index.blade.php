@@ -13,7 +13,7 @@
         </div>
 
         <button type="button"
-            onclick="document.getElementById('createBackupModal').classList.remove('hidden')"
+            onclick="document.getElementById('createBackupModal').showModal()"
             class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-primary shrink-0">
             <i class="fa-solid fa-cloud-arrow-up text-xs" aria-hidden="true"></i>
             <span>Buat Backup Sekarang</span>
@@ -154,16 +154,15 @@
     </div>
 </div>
 
-<div id="createBackupModal"
-    role="dialog"
+<dialog id="createBackupModal"
     aria-modal="true"
     aria-labelledby="createBackupTitle"
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 hidden">
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60">
     <div class="gn-surface shadow-2xl max-w-md w-full p-5 sm:p-6">
         <div class="flex items-center justify-between border-b pb-3 mb-4" style="border-color: var(--gn-line);">
             <h2 id="createBackupTitle" class="text-sm sm:text-base font-bold">Buat Backup Database Baru</h2>
             <button type="button"
-                onclick="document.getElementById('createBackupModal').classList.add('hidden')"
+                onclick="document.getElementById('createBackupModal').close()"
                 aria-label="Tutup dialog backup"
                 class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
                 <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
@@ -196,7 +195,7 @@
             </div>
 
             <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
-                <button type="button" onclick="document.getElementById('createBackupModal').classList.add('hidden')" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
+                <button type="button" onclick="document.getElementById('createBackupModal').close()" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                     Batal
                 </button>
                 <button type="submit" data-loading-text="Memproses backup..." class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-primary">
@@ -205,15 +204,6 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
-@push('scripts')
-<script>
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            document.getElementById('createBackupModal')?.classList.add('hidden');
-        }
-    });
-</script>
-@endpush
 @endsection

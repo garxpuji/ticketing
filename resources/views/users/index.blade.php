@@ -13,7 +13,7 @@
         </div>
         <button type="button" onclick="openCreateModal()" class="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm gn-btn-primary inline-flex items-center justify-center gap-2 shrink-0">
             <i class="fa-solid fa-user-plus text-xs" aria-hidden="true"></i>
-            <span>Tambah User Baru</span>
+            <span>Tambah Pengguna Baru</span>
         </button>
     </div>
 
@@ -136,7 +136,7 @@
                                     data-role="{{ $user->role }}"
                                     data-group-id="{{ $user->technician_group_id ?? '' }}"
                                     data-active="{{ $user->is_active ? '1' : '0' }}"
-                                    aria-label="Edit user {{ $user->name }}"
+                                    aria-label="Edit pengguna {{ $user->name }}"
                                     class="min-h-[36px] min-w-[36px] flex items-center justify-center gn-btn-secondary">
                                     <i class="fa-solid fa-pen-to-square text-xs" aria-hidden="true"></i>
                                 </button>
@@ -148,7 +148,7 @@
                                     <button type="button"
                                         data-name="{{ $user->name }}"
                                         onclick="confirmDeleteUser(this.form, this.dataset.name)"
-                                        aria-label="Hapus user {{ $user->name }}"
+                                        aria-label="Hapus pengguna {{ $user->name }}"
                                         class="min-h-[36px] min-w-[36px] flex items-center justify-center gn-btn-secondary">
                                         <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
                                     </button>
@@ -224,7 +224,7 @@
                         <button type="button"
                             data-name="{{ $user->name }}"
                             onclick="confirmDeleteUser(this.form, this.dataset.name)"
-                            aria-label="Hapus user {{ $user->name }}"
+                            aria-label="Hapus pengguna {{ $user->name }}"
                             class="min-h-[44px] min-w-[44px] flex items-center justify-center gn-btn-secondary">
                             <i class="fa-solid fa-trash-can text-xs" aria-hidden="true"></i>
                         </button>
@@ -245,11 +245,11 @@
     </div>
 </div>
 
-<div id="createModal" role="dialog" aria-modal="true" aria-labelledby="createUserTitle" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 hidden p-0 sm:p-4">
+<dialog id="createModal" aria-modal="true" aria-labelledby="createUserTitle" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 p-0 sm:p-4">
     <div class="gn-surface rounded-b-none sm:rounded-xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--gn-line);">
-            <h2 id="createUserTitle" class="font-bold text-base">Tambah User Baru</h2>
-            <button type="button" onclick="closeCreateModal()" aria-label="Tutup modal tambah user" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+            <h2 id="createUserTitle" class="font-bold text-base">Tambah Pengguna Baru</h2>
+            <button type="button" onclick="closeCreateModal()" aria-label="Tutup modal tambah pengguna" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
                 <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
         </div>
@@ -291,17 +291,17 @@
             </div>
             <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t" style="border-color: var(--gn-line);">
                 <button type="button" onclick="closeCreateModal()" class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">Batal</button>
-                <button type="submit" class="min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary">Simpan User</button>
+                <button type="submit" class="min-h-[44px] sm:min-h-[40px] px-5 py-2 text-xs gn-btn-primary">Simpan Pengguna</button>
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
-<div id="editModal" role="dialog" aria-modal="true" aria-labelledby="editUserTitle" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 hidden p-0 sm:p-4">
+<dialog id="editModal" aria-modal="true" aria-labelledby="editUserTitle" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 p-0 sm:p-4">
     <div class="gn-surface rounded-b-none sm:rounded-xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--gn-line);">
-            <h2 id="editUserTitle" class="font-bold text-base">Edit Data User</h2>
-            <button type="button" onclick="closeEditModal()" aria-label="Tutup modal edit user" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
+            <h2 id="editUserTitle" class="font-bold text-base">Edit Data Pengguna</h2>
+            <button type="button" onclick="closeEditModal()" aria-label="Tutup modal edit pengguna" class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
                 <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
             </button>
         </div>
@@ -357,22 +357,15 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
 <script>
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            closeCreateModal();
-            closeEditModal();
-        }
-    });
-
     function openCreateModal() {
-        document.getElementById('createModal').classList.remove('hidden');
+        document.getElementById('createModal').showModal();
     }
 
     function closeCreateModal() {
-        document.getElementById('createModal').classList.add('hidden');
+        document.getElementById('createModal').close();
     }
 
     function openEditModal(button) {
@@ -383,18 +376,18 @@
         document.getElementById('edit_role').value = button.dataset.role;
         document.getElementById('edit_technician_group_id').value = button.dataset.groupId || '';
         document.getElementById('edit_is_active').value = button.dataset.active;
-        document.getElementById('editModal').classList.remove('hidden');
+        document.getElementById('editModal').showModal();
     }
 
     function closeEditModal() {
-        document.getElementById('editModal').classList.add('hidden');
+        document.getElementById('editModal').close();
     }
 
     function confirmDeleteUser(form, userName) {
         window.confirmAction({
             title: 'Hapus Akun Pengguna',
             message: `Hapus akun ${userName}? Akses pengguna ke sistem akan dicabut secara permanen.`,
-            confirmText: 'Ya, Hapus User',
+            confirmText: 'Ya, Hapus Pengguna',
             confirmClass: 'gn-btn-danger',
             icon: 'fa-solid fa-user-xmark',
             iconBg: 'gn-status-danger',

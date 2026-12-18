@@ -1,5 +1,5 @@
 /**
- * MANAGEMENT TICKET - DomPDF Report Stylesheet
+ * Gayuhnet - DomPDF Report Stylesheet
  * Optimized for server-side PDF generation (A4 Landscape)
  */
 @page {
@@ -20,20 +20,20 @@ body {
     width: 100%;
     border-collapse: collapse;
     margin-bottom: 12px;
-    border-bottom: 2px solid #2563eb;
+    border-bottom: 2px solid #1e2b7a;
     padding-bottom: 8px;
 }
 
 .header-title {
     font-size: 16px;
     font-weight: bold;
-    color: #0f172a;
+    color: #1e2b7a;
     margin: 0;
 }
 
 .header-subtitle {
     font-size: 10px;
-    color: #64748b;
+    color: #4a5568;
     margin-top: 2px;
 }
 
@@ -58,7 +58,7 @@ body {
 }
 
 .data-table th {
-    background-color: #1e3a8a;
+    background-color: #1e2b7a;
     color: #ffffff;
     font-size: 9px;
     font-weight: bold;
@@ -73,6 +73,7 @@ body {
     padding: 6px;
     border: 1px solid #cbd5e1;
     font-size: 9px;
+    overflow-wrap: break-word;
     vertical-align: top;
 }
 
@@ -82,36 +83,35 @@ body {
 
 .badge {
     display: inline-block;
-    padding: 2px 6px;
+    padding: 2px 4px;
     border-radius: 4px;
-    font-size: 8px;
+    font-size: 9px;
     font-weight: bold;
-    text-transform: uppercase;
     text-align: center;
 }
 
 .badge-pending {
-    background-color: #fef3c7;
-    color: #b45309;
-    border: 1px solid #fde68a;
+    background-color: #e0f2fe;
+    color: #075985;
+    border: 1px solid #bae6fd;
 }
 
 .badge-process {
-    background-color: #dbeafe;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
 }
 
 .badge-close {
-    background-color: #d1fae5;
-    color: #047857;
-    border: 1px solid #a7f3d0;
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
 }
 
 .badge-tenant {
-    background-color: #ede9fe;
-    color: #6d28d9;
-    border: 1px solid #ddd6fe;
+    background-color: #eaeef9;
+    color: #1e2b7a;
+    border: 1px solid #d5def4;
 }
 
 .text-center { text-align: center; }
@@ -120,12 +120,15 @@ body {
 
 .footer {
     position: fixed;
-    bottom: 0;
+    bottom: -24px;
     left: 0;
     right: 0;
     height: 15px;
     border-top: 1px solid #e2e8f0;
-    font-size: 8px;
-    color: #94a3b8;
+    font-size: 9px;
+    color: #4a5568;
     padding-top: 4px;
 }
+
+.page-number { float: right; }
+.page-number::after { content: counter(page); }

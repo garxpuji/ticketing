@@ -65,12 +65,12 @@
             <div class="p-4 space-y-2 text-xs">
                 <div class="flex items-center justify-between gap-2">
                     <span class="font-bold">{{ $act->user->name ?? 'System' }}</span>
-                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-surface-alt capitalize">{{ $act->user->role ?? 'User' }}</span>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold gn-surface-alt capitalize">{{ $act->user->role ?? 'Pengguna' }}</span>
                 </div>
                 <div class="gn-muted font-mono text-[11px] tabular-nums">{{ $act->created_at->format('d M Y, H:i:s') }}</div>
                 <div class="leading-relaxed">
                     @if($act->ticket)
-                    <a href="{{ route('tickets.show', $act->ticket->id) }}" class="font-mono font-bold underline mr-1" style="color: var(--gn-navy-ink);">
+                    <a href="{{ route('tickets.show', $act->ticket->id) }}" class="inline-flex items-center min-h-11 font-mono font-bold underline mr-1" style="color: var(--gn-navy-ink);">
                         [{{ $act->ticket->ticket_number }}]
                     </a>
                     @endif
@@ -103,7 +103,7 @@
                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                         <td class="py-3 px-4 text-center gn-muted tabular-nums">{{ $activities->firstItem() + $index }}</td>
                         <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ $act->user->name ?? 'System' }}</td>
-                        <td class="py-3 px-4 whitespace-nowrap capitalize">{{ $act->user->role ?? 'User' }}</td>
+                        <td class="py-3 px-4 whitespace-nowrap capitalize">{{ $act->user->role ?? 'Pengguna' }}</td>
                         <td class="py-3 px-4 whitespace-nowrap font-mono gn-muted tabular-nums">{{ $act->created_at->format('d M Y, H:i:s') }}</td>
                         <td class="py-3 px-4 leading-relaxed">
                             @if($act->ticket)

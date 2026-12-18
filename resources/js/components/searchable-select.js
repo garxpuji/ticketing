@@ -264,7 +264,7 @@ export class SearchableSelect {
 
         this.searchInput.value = '';
         this.filterOptions('');
-        setTimeout(() => this.searchInput.focus(), 40);
+        requestAnimationFrame(() => { if (this.isOpen) this.searchInput.focus(); });
 
         const selectedRow = this.optionsList.querySelector('[aria-selected="true"]');
         if (selectedRow) {
@@ -331,6 +331,13 @@ export class SearchableSelect {
             this.searchInput.focus();
         });
 
+        this.wrapper.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || !this.isOpen) return;
+            e.preventDefault();
+            this.close();
+            this.btn.focus();
+        });
+
         this.searchInput.addEventListener('keydown', (e) => {
             const visibleRows = Array.from(this.optionsList.querySelectorAll('.option-row')).filter(r => r.style.display !== 'none');
 
@@ -349,10 +356,6 @@ export class SearchableSelect {
                 } else if (this.focusedOptionIndex >= 0 && visibleRows[this.focusedOptionIndex]) {
                     this.selectOptionByIndex(parseInt(visibleRows[this.focusedOptionIndex].dataset.index, 10));
                 }
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                this.close();
-                this.btn.focus();
             }
         });
 

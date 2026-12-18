@@ -1,11 +1,10 @@
 @if(in_array($user->role, ['admin', 'operator']))
-<div id="createTicketModal"
-    role="dialog"
+<dialog id="createTicketModal"
     aria-modal="true"
     aria-labelledby="createTicketModalTitle"
     data-live-search-url="{{ route('customers.liveSearch') }}"
     data-total-customers="{{ number_format($totalCustomersCount ?? 0) }}"
-    class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 hidden">
+    class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60">
     <div class="gn-surface shadow-2xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
         <div class="flex items-center justify-between border-b pb-3.5 mb-4" style="border-color: var(--gn-line);">
             <div class="flex items-center gap-2.5">
@@ -15,7 +14,7 @@
                 <h2 id="createTicketModalTitle" class="text-base font-bold">Tambah Tiket Baru</h2>
             </div>
             <button type="button"
-                onclick="document.getElementById('createTicketModal').classList.add('hidden')"
+                onclick="document.getElementById('createTicketModal').close()"
                 aria-label="Tutup dialog tambah tiket"
                 class="min-w-[40px] min-h-[40px] rounded-lg gn-btn-secondary flex items-center justify-center">
                 <i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i>
@@ -155,7 +154,7 @@
             </div>
 
             <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t" style="border-color: var(--gn-line);">
-                <button type="button" onclick="document.getElementById('createTicketModal').classList.add('hidden')"
+                <button type="button" onclick="document.getElementById('createTicketModal').close()"
                     class="min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary">
                     Batal
                 </button>
@@ -167,18 +166,9 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
 <script>
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            const modal = document.getElementById('createTicketModal');
-            if (modal && !modal.classList.contains('hidden')) {
-                modal.classList.add('hidden');
-            }
-        }
-    });
-
     let currentSearchResults = [];
     let activeHighlightedIndex = -1;
     let liveSearchDebounceTimer = null;
@@ -283,8 +273,7 @@
                 const nameHtml = highlightKeyword(cust.customer_name || 'Tanpa Nama', query || '');
                 const idHtml = highlightKeyword(cust.no_services || '', query || '');
                 const phoneHtml = highlightKeyword(cust.customer_phone || '-', query || '');
-                const isActive = ['active', 'aktif'].includes((cust.status || '').toLowerCase());
-                const statusClass = isActive ? 'gn-status-close' : 'gn-status-process';
+                const status = customerStatus(cust.status);
 
                 html += `
                     <button type="button"
@@ -302,12 +291,13 @@
                                 ${cust.odp_name && cust.odp_name !== '-' ? `<span class="font-mono">ODP: ${escapeHtml(cust.odp_name)}</span>` : ''}
                             </div>
                         </div>
-                        ${cust.status ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${statusClass}">${escapeHtml(cust.status)}</span>` : ''}
+                        ${cust.status ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${status.badge}">${escapeHtml(status.label)}</span>` : ''}
                     </button>`;
             });
 
-            if (currentSearchResults.length > 20) {
-                html += `<div class="px-3 py-2 gn-surface-alt text-center text-[11px] gn-muted">Menampilkan 20 dari ${currentSearchResults.length} pelanggan. Persempit kata kunci jika belum terlihat.</div>`;
+            const total = Number(data.total) || currentSearchResults.length;
+            if (total > visibleItems.length) {
+                html += `<div class="px-3 py-2 gn-surface-alt text-center text-[11px] gn-muted">Menampilkan ${visibleItems.length} dari ${total} pelanggan. Perjelas nama atau nomor layanan.</div>`;
             }
 
             resultsBox.innerHTML = html;
@@ -346,8 +336,6 @@
         } else if (e.key === 'Enter') {
             e.preventDefault();
             selectCustomerByIndex(activeHighlightedIndex >= 0 ? activeHighlightedIndex : 0);
-        } else if (e.key === 'Escape') {
-            resultsBox.classList.add('hidden');
         }
     }
 
@@ -435,11 +423,28 @@
         resetCustomerSelection();
     }
 
+    function hideCustomerResults() {
+        clearTimeout(liveSearchDebounceTimer);
+        liveSearchAbortController?.abort();
+        document.getElementById('customerLiveSearchResults').classList.add('hidden');
+    }
+
+    const ticketDialog = document.getElementById('createTicketModal');
+    ticketDialog.addEventListener('close', hideCustomerResults);
+    ticketDialog.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        const results = document.getElementById('customerLiveSearchResults');
+        if (results.classList.contains('hidden')) return;
+        event.preventDefault();
+        if (results.contains(event.target)) document.getElementById('customerSearchBox').focus();
+        hideCustomerResults();
+    });
+
     document.addEventListener('click', function(e) {
         const container = document.getElementById('customerLiveSearchContainer');
         const resultsBox = document.getElementById('customerLiveSearchResults');
         if (container && resultsBox && !container.contains(e.target)) {
-            resultsBox.classList.add('hidden');
+            hideCustomerResults();
         }
     });
 
@@ -472,7 +477,7 @@
 @if(isset($errors) && $errors->any())
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        document.getElementById('createTicketModal')?.classList.remove('hidden');
+        document.getElementById('createTicketModal')?.showModal();
     });
 </script>
 @endif

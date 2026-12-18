@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Maps ODP & Infrastruktur Jaringan')
+@section('title', 'Peta ODP & Infrastruktur Jaringan')
 
 @push('styles')
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -40,7 +40,7 @@
 <div class="space-y-5">
     <div class="gn-surface p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="gn-page-title">Maps ODP & Port Splitter</h1>
+            <h1 class="gn-page-title">Peta ODP & Port Splitter</h1>
             <p class="text-xs sm:text-sm gn-muted mt-1">
                 Sebaran titik ODP fiber optik, kapasitas port splitter, dan dokumentasi foto lapangan.
             </p>
@@ -115,7 +115,7 @@
             @if(in_array($user->role, ['admin', 'operator']))
             <button type="button" onclick="triggerOdpSync()" id="btnSyncBillingOdp" class="map-action-btn">
                 <i class="fa-solid fa-arrows-rotate" id="iconSyncBillingOdp" aria-hidden="true"></i>
-                <span id="textSyncBillingOdp">Sync Billing</span>
+                <span id="textSyncBillingOdp">Sinkronkan billing</span>
             </button>
             <button type="button" onclick="openAddOdpModal()" class="map-action-btn btn-sync">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i>
@@ -270,7 +270,7 @@
                             <span>{{ $odp->occupancy_percentage }}%</span>
                         </div>
                         <div class="w-full h-2 rounded-full overflow-hidden gn-surface-alt">
-                            <div class="odp-progress-bar h-full rounded-full {{ $odp->occupancy_percentage >= 100 ? 'gn-fill-orange' : 'gn-fill-navy' }}" data-percent="{{ min(100, (int)$odp->occupancy_percentage) }}"></div>
+                            <div class="odp-progress-bar h-full rounded-full {{ $odp->occupancy_percentage >= 100 ? 'gn-fill-orange' : 'gn-fill-navy' }}" style="width: {{ min(100, (int)$odp->occupancy_percentage) }}%"></div>
                         </div>
                     </div>
 
@@ -389,7 +389,7 @@
                                     <span class="{{ $odp->occupancy_percentage >= 100 ? 'font-bold gn-text-orange' : 'gn-muted' }}">{{ $odp->occupancy_percentage }}%</span>
                                 </div>
                                 <div class="w-full h-2 rounded-full overflow-hidden gn-surface-alt">
-                                    <div class="odp-progress-bar h-full rounded-full {{ $odp->occupancy_percentage >= 100 ? 'gn-fill-orange' : 'gn-fill-navy' }}" data-percent="{{ min(100, (int)$odp->occupancy_percentage) }}"></div>
+                                    <div class="odp-progress-bar h-full rounded-full {{ $odp->occupancy_percentage >= 100 ? 'gn-fill-orange' : 'gn-fill-navy' }}" style="width: {{ min(100, (int)$odp->occupancy_percentage) }}%"></div>
                                 </div>
                             </div>
                         </td>
@@ -479,9 +479,14 @@
                 </tbody>
             </table>
             <script>
-                document.querySelectorAll('.odp-progress-bar').forEach(function(el) {
-                    el.style.width = el.getAttribute('data-percent') + '%';
+                const capacityObserver = new IntersectionObserver(entries => {
+                    for (const entry of entries) {
+                        if (!entry.isIntersecting) continue;
+                        entry.target.classList.add('is-visible');
+                        capacityObserver.unobserve(entry.target);
+                    }
                 });
+                document.querySelectorAll('.odp-progress-bar').forEach(bar => capacityObserver.observe(bar));
             </script>
         </div>
 
@@ -494,7 +499,7 @@
 </div>
 
 @if(in_array($user->role, ['admin', 'operator']))
-<div id="addOdpModal" role="dialog" aria-modal="true" aria-labelledby="addOdpModalTitle" onclick="if(event.target === this) closeAddOdpModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+<dialog id="addOdpModal" aria-modal="true" aria-labelledby="addOdpModalTitle" onclick="if(event.target === this) closeAddOdpModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
     <div class="gn-surface max-w-xl w-full p-5 sm:p-6 shadow-2xl relative my-8">
         <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--gn-line);">
             <h2 id="addOdpModalTitle" class="font-bold text-base">Tambah Data ODP Baru</h2>
@@ -592,9 +597,9 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
-<div id="editOdpModal" role="dialog" aria-modal="true" aria-labelledby="editOdpModalTitle" onclick="if(event.target === this) closeEditOdpModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+<dialog id="editOdpModal" aria-modal="true" aria-labelledby="editOdpModalTitle" onclick="if(event.target === this) closeEditOdpModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
     <div class="gn-surface max-w-xl w-full p-5 sm:p-6 shadow-2xl relative my-8">
         <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--gn-line);">
             <h2 id="editOdpModalTitle" class="font-bold text-base">
@@ -693,10 +698,10 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 @endif
 
-<div id="uploadPhotoModal" role="dialog" aria-modal="true" aria-labelledby="uploadPhotoModalTitle" onclick="if(event.target === this) closeUploadPhotoModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+<dialog id="uploadPhotoModal" aria-modal="true" aria-labelledby="uploadPhotoModalTitle" onclick="if(event.target === this) closeUploadPhotoModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
     <div class="gn-surface max-w-md w-full p-5 sm:p-6 shadow-2xl relative">
         <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--gn-line);">
             <h2 id="uploadPhotoModalTitle" class="font-bold text-base">
@@ -737,9 +742,9 @@
             </div>
         </form>
     </div>
-</div>
+</dialog>
 
-<div id="odpLightboxModal" role="dialog" aria-modal="true" aria-label="Pratinjau foto ODP" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/85" onclick="closeLightbox()">
+<dialog oncancel="closeLightbox()" id="odpLightboxModal" aria-modal="true" aria-label="Pratinjau foto ODP" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85" onclick="closeLightbox()">
     <div class="relative max-w-4xl max-h-[90dvh] flex flex-col items-center" onclick="event.stopPropagation()">
         <button type="button" onclick="closeLightbox()" class="self-end mb-2 min-h-[40px] px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold">
             Tutup
@@ -752,10 +757,10 @@
             </a>
         </div>
     </div>
-</div>
+</dialog>
 
-<div id="odpPortsModal" role="dialog" aria-modal="true" aria-labelledby="odpPortsModalTitle" onclick="if(event.target === this) closeOdpPortsModal()" data-can-edit="{{ in_array($user->role, ['admin', 'operator']) ? 'true' : 'false' }}" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
-    <div class="gn-surface max-w-3xl w-full p-5 sm:p-6 shadow-2xl relative my-8 max-h-[90dvh] flex flex-col">
+<dialog oncancel="closeOdpPortsModal()" id="odpPortsModal" aria-modal="true" aria-labelledby="odpPortsModalTitle" onclick="if(event.target === this) closeOdpPortsModal()" data-can-edit="{{ in_array($user->role, ['admin', 'operator']) ? 'true' : 'false' }}" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+    <div class="gn-surface max-w-3xl w-full p-5 sm:p-6 shadow-2xl relative my-8 max-h-[90dvh] sm:flex sm:flex-col">
         <div class="flex items-center justify-between pb-3 border-b shrink-0" style="border-color: var(--gn-line);">
             <div>
                 <h2 id="odpPortsModalTitle" class="font-bold text-base sm:text-lg">Daftar Pelanggan Terpasang</h2>
@@ -812,9 +817,9 @@
             </button>
         </div>
     </div>
-</div>
+</dialog>
 
-<div id="assignPortModal" role="dialog" aria-modal="true" aria-labelledby="assignPortModalTitle" onclick="if(event.target === this) closeAssignPortModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
+<dialog oncancel="closeAssignPortModal()" id="assignPortModal" aria-modal="true" aria-labelledby="assignPortModalTitle" onclick="if(event.target === this) closeAssignPortModal()" class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto modal-backdrop">
     <div class="gn-surface max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-8">
         <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--gn-line);">
             <h2 id="assignPortModalTitle" class="font-bold text-base">
@@ -847,7 +852,7 @@
             </button>
         </div>
     </div>
-</div>
+</dialog>
 
 <script type="application/json" id="odpsData">
     @json($markedOdps)
@@ -902,6 +907,7 @@ function initOdpMap() {
         zoomControl: true,
         attributionControl: true
     }).setView([defaultLat, defaultLng], defaultZoom);
+    new ResizeObserver(() => odpMap.invalidateSize({ debounceMoveend: true })).observe(odpMap.getContainer());
 
     odpOsmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -937,10 +943,16 @@ function initOdpMap() {
         bounds.push([lat, lng]);
 
         const statusClass = (odp.status || 'active').toLowerCase();
+        const [statusLabel, icon] = {
+            active: ['Tersedia', 'fa-network-wired'],
+            full: ['Penuh', 'fa-ban'],
+            maintenance: ['Maintenance', 'fa-wrench'],
+            damaged: ['Gangguan', 'fa-triangle-exclamation'],
+        }[statusClass] ?? ['Status tidak tersedia', 'fa-question'];
 
         const pinIcon = L.divIcon({
             className: 'custom-div-icon',
-            html: `<div class="custom-odp-pin ${statusClass}" style="width: 28px; height: 28px;"><i class="fa-solid fa-network-wired text-[11px]"></i></div>`,
+            html: `<div class="custom-odp-pin ${statusClass}" style="width: 28px; height: 28px;"><i aria-hidden="true" class="fa-solid ${icon} text-[11px]"></i></div>`,
             iconSize: [28, 28],
             iconAnchor: [14, 14],
             popupAnchor: [0, -16]
@@ -955,6 +967,8 @@ function initOdpMap() {
         const totalPorts = odp.total_ports || 16;
         const usedPorts = odp.used_ports || 0;
         const availablePorts = Math.max(0, totalPorts - usedPorts);
+        const markerLabel = `${odp.code_odp}, ${statusLabel}, ${availablePorts} dari ${totalPorts} port tersedia`;
+        marker.on('add', () => marker.getElement()?.setAttribute('aria-label', markerLabel));
         const occupancy = totalPorts > 0 ? Math.min(100, Math.round((usedPorts / totalPorts) * 100)) : 0;
         const custCount = odp.customers_count || 0;
 
@@ -1003,7 +1017,7 @@ function initOdpMap() {
                         <div class="text-[11px] font-semibold">${safeName}</div>
                     </div>
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${statusBadgeClass}">
-                        ${escapeHtml(odp.status)}
+                        ${statusLabel}
                     </span>
                 </div>
 
@@ -1019,7 +1033,7 @@ function initOdpMap() {
                         <span>${occupancy}%</span>
                     </div>
                     <div class="w-full h-2 rounded-full overflow-hidden mb-1" style="background-color: var(--gn-line);">
-                        <div class="h-full rounded-full" style="width: ${occupancy}%; background-color: ${occupancy >= 100 ? 'var(--gn-orange)' : 'var(--gn-navy)'};"></div>
+                        <div class="odp-progress-bar is-visible h-full rounded-full" style="width: ${occupancy}%; background-color: ${occupancy >= 100 ? 'var(--gn-orange)' : 'var(--gn-navy)'};"></div>
                     </div>
                     <div class="flex items-center justify-between text-[10px] gn-muted tabular-nums">
                         <span>Tersedia: <strong style="color: var(--gn-ink);">${availablePorts} Port</strong></span>
@@ -1070,7 +1084,7 @@ function initOdpMap() {
         } else if (pickingTarget === 'edit') {
             document.getElementById('editLatitude').value = pickedLat;
             document.getElementById('editLongitude').value = pickedLng;
-            document.getElementById('editOdpModal').classList.remove('hidden');
+            document.getElementById('editOdpModal').showModal();
         }
 
         cancelMapPicking();
@@ -1144,9 +1158,9 @@ function startPickingCoordinatesOnMap(target) {
     pickingTarget = target;
 
     if (target === 'add') {
-        document.getElementById('addOdpModal').classList.add('hidden');
+        document.getElementById('addOdpModal').close();
     } else if (target === 'edit') {
-        document.getElementById('editOdpModal').classList.add('hidden');
+        document.getElementById('editOdpModal').close();
     }
 
     document.getElementById('pickingNotification').classList.remove('hidden');
@@ -1161,10 +1175,10 @@ function cancelMapPicking() {
 }
 
 function openAddOdpModal() {
-    document.getElementById('addOdpModal')?.classList.remove('hidden');
+    document.getElementById('addOdpModal')?.showModal();
 }
 function closeAddOdpModal() {
-    document.getElementById('addOdpModal')?.classList.add('hidden');
+    document.getElementById('addOdpModal')?.close();
 }
 
 function openEditOdpModal(target) {
@@ -1188,19 +1202,19 @@ function openEditOdpModal(target) {
     document.getElementById('editStatus').value = odp.status || 'active';
     document.getElementById('editAddress').value = odp.address || '';
     document.getElementById('editNotes').value = odp.notes || '';
-    document.getElementById('editOdpModal').classList.remove('hidden');
+    document.getElementById('editOdpModal').showModal();
 }
 function closeEditOdpModal() {
-    document.getElementById('editOdpModal')?.classList.add('hidden');
+    document.getElementById('editOdpModal')?.close();
 }
 
 function openUploadPhotoModal(id, code) {
     document.getElementById('uploadPhotoForm').action = `/maps/odp/${id}/photo`;
     document.getElementById('uploadPhotoCodeHeader').textContent = code;
-    document.getElementById('uploadPhotoModal').classList.remove('hidden');
+    document.getElementById('uploadPhotoModal').showModal();
 }
 function closeUploadPhotoModal() {
-    document.getElementById('uploadPhotoModal')?.classList.add('hidden');
+    document.getElementById('uploadPhotoModal')?.close();
     document.getElementById('quickPhotoPreview')?.classList.add('hidden');
 }
 
@@ -1222,10 +1236,10 @@ function openLightbox(url, caption) {
     document.getElementById('lightboxImage').src = url;
     document.getElementById('lightboxCaption').textContent = 'Foto Fisik: ' + caption;
     document.getElementById('lightboxDownloadBtn').href = url;
-    document.getElementById('odpLightboxModal').classList.remove('hidden');
+    document.getElementById('odpLightboxModal').showModal();
 }
 function closeLightbox() {
-    document.getElementById('odpLightboxModal')?.classList.add('hidden');
+    document.getElementById('odpLightboxModal')?.close();
     const img = document.getElementById('lightboxImage');
     if (img) img.src = '';
 }
@@ -1255,12 +1269,12 @@ function openOdpPortsModal(odpId, codeOdp) {
         roleNotice.classList.toggle('hidden', canEditPorts);
     }
 
-    document.getElementById('odpPortsModal').classList.remove('hidden');
+    document.getElementById('odpPortsModal').showModal();
     loadOdpPortsData(odpId);
 }
 
 function closeOdpPortsModal() {
-    document.getElementById('odpPortsModal')?.classList.add('hidden');
+    document.getElementById('odpPortsModal')?.close();
     currentActiveOdpId = null;
     currentActiveOdpCode = '';
 }
@@ -1365,15 +1379,8 @@ function renderPortsTable(ports, canEdit) {
         const statusCell = document.createElement('td');
         statusCell.className = 'py-3 px-4 text-center';
         if (custs.length > 0) {
-            const firstCust = custs[0];
-            const st = (firstCust.status || '').toLowerCase();
-            if (st === 'active' || st === 'aktif') {
-                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-close">Aktif</span>`;
-            } else if (st === 'isolated' || st === 'isolir') {
-                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-process">Isolir</span>`;
-            } else {
-                statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold gn-status-danger">Nonaktif</span>`;
-            }
+            const { label, badge } = customerStatus(custs[0].status);
+            statusCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${badge}">${escapeHtml(label)}</span>`;
         } else {
             statusCell.innerHTML = `<span class="gn-muted">-</span>`;
         }
@@ -1383,7 +1390,7 @@ function renderPortsTable(ports, canEdit) {
 
         if (canEdit) {
             if (custs.length > 0) {
-                let actionHtml = `<div class="flex items-center justify-center gap-1">`;
+                let actionHtml = `<div class="flex flex-wrap items-center justify-center gap-1">`;
                 actionHtml += `
                     <button type="button" onclick="openAssignPortModal(${p.port_number})" aria-label="Ganti pelanggan port ${p.port_number}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-secondary flex items-center justify-center" title="Ubah / Ganti Pelanggan Port ${p.port_number}">
                         <i class="fa-solid fa-pen-to-square text-xs" style="color: var(--gn-navy-ink);" aria-hidden="true"></i>
@@ -1400,7 +1407,7 @@ function renderPortsTable(ports, canEdit) {
                 actionCell.innerHTML = actionHtml;
             } else {
                 actionCell.innerHTML = `
-                    <button type="button" onclick="openAssignPortModal(${p.port_number})" class="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] gn-btn-primary mx-auto">
+                    <button type="button" aria-label="Pasang pelanggan di port ${p.port_number}" onclick="openAssignPortModal(${p.port_number})" class="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] gn-btn-primary mx-auto">
                         <i class="fa-solid fa-plus text-[10px]" aria-hidden="true"></i> Pasang
                     </button>
                 `;
@@ -1459,13 +1466,13 @@ function openAssignPortModal(portNumber) {
     currentTargetPortNumber = portNumber;
     document.getElementById('assignModalPortTitle').textContent = `Port #${portNumber}`;
     document.getElementById('assignSearchInput').value = '';
-    document.getElementById('assignPortModal').classList.remove('hidden');
+    document.getElementById('assignPortModal').showModal();
 
     searchCustomersForPort('');
 }
 
 function closeAssignPortModal() {
-    document.getElementById('assignPortModal')?.classList.add('hidden');
+    document.getElementById('assignPortModal')?.close();
     currentTargetPortNumber = null;
 }
 
@@ -1666,28 +1673,22 @@ function triggerOdpSync() {
                     showToast(res.message || 'Gagal menyinkronkan ODP.', 'error');
                     if (btn) btn.disabled = false;
                     if (icon) icon.classList.remove('fa-spin');
-                    if (text) text.innerText = 'Sync Billing';
+                    if (text) text.innerText = 'Sinkronkan billing';
                 }
             })
             .catch(err => {
                 showToast('Kesalahan jaringan: ' + err.message, 'error');
                 if (btn) btn.disabled = false;
                 if (icon) icon.classList.remove('fa-spin');
-                if (text) text.innerText = 'Sync Billing';
+                if (text) text.innerText = 'Sinkronkan billing';
             });
         }
     });
 }
 
 document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        closeLightbox();
-        closeAssignPortModal();
-        closeOdpPortsModal();
-        closeUploadPhotoModal();
-        closeEditOdpModal();
-        closeAddOdpModal();
-        if (isPickingMode) cancelMapPicking();
+    if (e.key === 'Escape' && isPickingMode && !document.querySelector('dialog[open]')) {
+        cancelMapPicking();
     }
 });
 </script>
