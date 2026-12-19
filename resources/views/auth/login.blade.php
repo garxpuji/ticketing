@@ -13,7 +13,6 @@
         }
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body class="min-h-dvh flex flex-col justify-between p-4 sm:p-6">
     <header class="w-full max-w-5xl mx-auto flex items-center justify-between">

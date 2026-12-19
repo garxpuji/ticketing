@@ -74,7 +74,9 @@ const bars = new Chart(trend, {
         },
     },
 });
-document.getElementById('trendSummary').classList.add('sr-only');
+const trendSummary = document.getElementById('trendSummary');
+trendSummary.classList.remove('w-full', 'mt-4');
+trendSummary.classList.add('sr-only');
 
 function finishIntro() {
     for (const chart of [donut, bars]) {

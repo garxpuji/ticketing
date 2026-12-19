@@ -11,7 +11,6 @@
         }
     </script>
     @vite(['resources/css/app.css'])
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body class="min-h-dvh flex items-center justify-center p-4">
     <main class="max-w-md w-full gn-surface p-6 sm:p-8 text-center space-y-5 relative overflow-hidden">
