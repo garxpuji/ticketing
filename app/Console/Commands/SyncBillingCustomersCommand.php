@@ -230,11 +230,7 @@ class SyncBillingCustomersCommand extends Command
             }
         }
 
-        Customer::upsert(
-            $upsertData,
-            ['billing_node_id', 'remote_customer_id'],
-            ['no_services', 'name', 'phone', 'address', 'odp_name', 'port_number', 'ip_address', 'pppoe_user', 'latitude', 'longitude', 'package_name', 'monthly_fee', 'status', 'updated_at']
-        );
+        Customer::syncFromBilling($upsertData);
 
         $this->info("  ✓ Berhasil menyimpan " . count($upsertData) . " pelanggan ke database Central.");
         return count($upsertData);
@@ -334,11 +330,7 @@ class SyncBillingCustomersCommand extends Command
                 ];
             }
 
-            Customer::upsert(
-                $upsertData,
-                ['billing_node_id', 'remote_customer_id'],
-                ['no_services', 'name', 'phone', 'address', 'odp_name', 'port_number', 'ip_address', 'pppoe_user', 'latitude', 'longitude', 'package_name', 'monthly_fee', 'status', 'updated_at']
-            );
+            Customer::syncFromBilling($upsertData);
 
             $syncedCount += count($upsertData);
             $bar->advance(count($upsertData));

@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class TicketWebController extends Controller
@@ -224,25 +225,45 @@ class TicketWebController extends Controller
     public function updateStatus(UpdateTicketStatusRequest $request, string|int $id): RedirectResponse
     {
         $user = Auth::user();
-        $ticket = Ticket::findOrFail($id);
-
-        if ($ticket->isClosed()) {
-            return back()->with('error', 'Tiket ini telah berstatus Selesai (Closed) dan terkunci. Status tidak dapat diperbarui lagi.');
-        }
-
-        if ($user->role === UserRole::Technician->value && $ticket->assigned_technician_id !== $user->id) {
-            abort(403, 'Anda tidak memiliki akses ke tiket ini.');
-        }
-
         $validated = $request->validated();
         $deviceInfo = $this->getClientDeviceInfo($request);
         $statusEnum = $validated['status'] instanceof TicketStatus ? $validated['status'] : TicketStatus::from((string) $validated['status']);
         $remarkText = "Ubah status ke {$statusEnum->label()}: {$validated['remark']} dari {$deviceInfo}";
 
-        DB::transaction(function () use ($ticket, $statusEnum, $user, $remarkText) {
-            $ticket->update([
-                'status' => $statusEnum->value,
-            ]);
+        $coordinates = [];
+        if (isset($validated['latitude'], $validated['longitude'])) {
+            foreach (['latitude', 'longitude'] as $field) {
+                $coordinates[$field] = number_format((float) $validated[$field], 7, '.', '');
+            }
+            if ((float) $coordinates['latitude'] == 0 && (float) $coordinates['longitude'] == 0) {
+                throw ValidationException::withMessages(['latitude' => 'Lokasi tidak valid. Ambil ulang lokasi pelanggan.']);
+            }
+        }
+
+        $ticket = DB::transaction(function () use ($id, $statusEnum, $user, $remarkText, $coordinates) {
+            $ticket = Ticket::lockForUpdate()->findOrFail($id);
+            if ($user->role === UserRole::Technician->value && $ticket->assigned_technician_id !== $user->id) {
+                abort(403, 'Anda tidak memiliki akses ke tiket ini.');
+            }
+            if ($ticket->isClosed()) {
+                return null;
+            }
+
+            if ($coordinates) {
+                $matches = Customer::where('billing_node_id', $ticket->billing_instance_id)
+                    ->where('no_services', $ticket->no_services)
+                    ->lockForUpdate()->limit(2)->get();
+
+                if (!$ticket->billing_instance_id || blank($ticket->no_services) || $matches->count() !== 1) {
+                    throw ValidationException::withMessages([
+                        'latitude' => 'Tiket belum ditutup. Minta operator memeriksa billing dan nomor layanan karena data pelanggan tidak ditemukan atau ganda.',
+                    ]);
+                }
+
+                $matches->first()->forceFill($coordinates + ['gps_verified_at' => now()])->save();
+            }
+
+            $ticket->update(['status' => $statusEnum->value] + $coordinates);
 
             TicketTimeline::create([
                 'ticket_id' => $ticket->id,
@@ -250,7 +271,13 @@ class TicketWebController extends Controller
                 'status' => $statusEnum->value,
                 'remark' => $remarkText,
             ]);
+
+            return $ticket;
         });
+
+        if (!$ticket) {
+            return back()->with('error', 'Tiket ini sudah selesai dan terkunci.');
+        }
 
         if ($ticket->billingInstance) {
             DispatchBillingWebhookJob::dispatch($ticket->billingInstance, [
@@ -262,12 +289,14 @@ class TicketWebController extends Controller
                 'technician_name'  => $user->name,
                 'updated_by_name'  => $user->name,
                 'updated_by_role'  => $user->role,
-            ]);
+            ] + $coordinates);
         }
 
         SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'status_updated', $validated['remark'], $user);
 
-        return back()->with('success', 'Status tiket berhasil diperbarui & disinkronkan ke billing.');
+        return back()->with('success', $coordinates
+            ? 'Tiket selesai. Lokasi pelanggan berhasil diperbarui.'
+            : 'Status tiket berhasil diperbarui & disinkronkan ke billing.');
     }
 
     protected function getClientDeviceInfo(Request $request): string

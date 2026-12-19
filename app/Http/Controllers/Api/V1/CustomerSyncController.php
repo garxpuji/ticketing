@@ -59,26 +59,7 @@ class CustomerSyncController extends Controller
         // Perform chunked bulk upsert inside transaction to prevent MariaDB placeholder limit crash
         \Illuminate\Support\Facades\DB::transaction(function () use ($upsertData) {
             foreach (array_chunk($upsertData, 300) as $chunk) {
-                Customer::upsert(
-                    $chunk,
-                    ['billing_node_id', 'remote_customer_id'],
-                    [
-                        'no_services',
-                        'name',
-                        'phone',
-                        'address',
-                        'odp_name',
-                        'port_number',
-                        'ip_address',
-                        'pppoe_user',
-                        'latitude',
-                        'longitude',
-                        'package_name',
-                        'monthly_fee',
-                        'status',
-                        'updated_at'
-                    ]
-                );
+                Customer::syncFromBilling($chunk);
             }
         });
 

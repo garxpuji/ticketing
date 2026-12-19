@@ -230,17 +230,25 @@
                         <div>
                             <label for="updateStatusSelect" class="block text-xs font-semibold mb-1.5">Status baru</label>
                             <select id="updateStatusSelect" name="status" required data-no-searchable class="w-full px-3 py-2 min-h-[44px] sm:min-h-[40px] gn-input text-xs">
-                                <option value="pending" {{ $ticket->status === 'pending' ? 'selected' : '' }}>Pending (Menunggu)</option>
-                                <option value="process" {{ $ticket->status === 'process' ? 'selected' : '' }}>Dalam Proses</option>
-                                <option value="close" {{ $ticket->status === 'close' ? 'selected' : '' }}>Selesai (Close)</option>
+                                <option value="pending" {{ old('status', $ticket->status) === 'pending' ? 'selected' : '' }}>Pending (Menunggu)</option>
+                                <option value="process" {{ old('status', $ticket->status) === 'process' ? 'selected' : '' }}>Dalam Proses</option>
+                                <option value="close" {{ old('status', $ticket->status) === 'close' ? 'selected' : '' }}>Selesai (Close)</option>
                             </select>
                         </div>
 
                         <div>
                             <label for="updateStatusRemark" class="block text-xs font-semibold mb-1.5">Catatan penanganan</label>
                             <textarea id="updateStatusRemark" name="remark" rows="3" required placeholder="Kabel FO sudah disambung kembali..."
-                                class="w-full px-3 py-2 gn-input text-xs"></textarea>
+                                class="w-full px-3 py-2 gn-input text-xs">{{ old('remark') }}</textarea>
                         </div>
+
+                        @if($user->role === 'technician')
+                            @include('tickets.partials.close-location')
+                        @endif
+
+                        @if($errors->any())
+                            <p role="alert" class="text-xs" style="color: var(--gn-danger-ink);">{{ $errors->first() }}</p>
+                        @endif
 
                         <button type="submit" data-loading-text="Menyimpan..." class="w-full min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-primary">
                             Simpan & Sinkronkan ke Billing

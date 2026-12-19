@@ -37,6 +37,26 @@ class Customer extends Model
         'monthly_fee' => 'decimal:2',
     ];
 
+    public static function syncFromBilling(array $rows): void
+    {
+        // Keep a site visit's coordinates even when billing sends stale or empty GPS values.
+        $connection = static::query()->getConnection();
+        $incoming = match ($connection->getDriverName()) {
+            'mysql', 'mariadb' => $connection->getConfig('use_upsert_alias') ? 'laravel_upsert_alias.%s' : 'VALUES(%s)',
+            default => 'excluded.%s',
+        };
+        $updates = [
+            'no_services', 'name', 'phone', 'address', 'odp_name', 'port_number',
+            'ip_address', 'pppoe_user', 'package_name', 'monthly_fee', 'status', 'updated_at',
+        ];
+        foreach (['latitude', 'longitude'] as $field) {
+            $value = sprintf($incoming, $field);
+            $updates[$field] = $connection->raw("CASE WHEN customers.gps_verified_at IS NULL THEN $value ELSE customers.$field END");
+        }
+
+        static::upsert($rows, ['billing_node_id', 'remote_customer_id'], $updates);
+    }
+
     public function billingNode(): BelongsTo
     {
         return $this->belongsTo(BillingInstance::class, 'billing_node_id');
