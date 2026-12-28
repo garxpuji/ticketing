@@ -1061,6 +1061,7 @@ class Central extends CI_Controller
     private function create_odp($code, array $data)
     {
         $saved = $this->db->insert('m_odp', $this->odp_values($data) + [
+            'remark'    => '-',
             'code_odp'  => $code,
             'created'   => time(),
             'create_by' => 0,

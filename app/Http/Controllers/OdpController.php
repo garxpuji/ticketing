@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Jobs\BroadcastOdpToBillingInstancesJob;
+use App\Jobs\SyncOdpsJob;
 use App\Models\BillingInstance;
 use App\Models\Customer;
 use App\Models\Odp;
@@ -84,13 +85,6 @@ class OdpController extends Controller
             $mNodes = $getNodeCollection($m->code_odp);
             $m->connected_billing_nodes = $mNodes;
             $m->billing_summary = $mNodes->map(fn($n) => "[{$n->tenant_code}]")->implode(' ') ?: 'Semua Server';
-            if (!$billingNodeId) {
-                $m->used_ports = (int) $m->customers_count;
-                $m->occupancy_percentage = $m->total_ports > 0 ? min(100, (int) round(($m->customers_count / $m->total_ports) * 100)) : 0;
-                if ($m->customers_count >= $m->total_ports && $m->status === 'active') {
-                    $m->status = 'full';
-                }
-            }
         }
 
         $totalOdps = (clone $baseQuery)->count();
@@ -191,19 +185,12 @@ class OdpController extends Controller
         }
 
 
-        $odpList = $tableQuery->paginate(15)
+        $odpList = $tableQuery->orderBy('id')->paginate(15)
             ->withQueryString();
 
         foreach ($odpList as $odp) {
             $odpNodes = $getNodeCollection($odp->code_odp);
             $odp->connected_billing_nodes = $odpNodes;
-            if (!$billingNodeId) {
-                $odp->used_ports = (int) $odp->customers_count;
-                $odp->occupancy_percentage = $odp->total_ports > 0 ? min(100, (int) round(($odp->customers_count / $odp->total_ports) * 100)) : 0;
-                if ($odp->customers_count >= $odp->total_ports && $odp->status === 'active') {
-                    $odp->status = 'full';
-                }
-            }
         }
 
         // Omit billing credentials since billingMap is serialized into page JSON.
@@ -244,7 +231,6 @@ class OdpController extends Controller
             'latitude'        => ['required', 'numeric', 'between:-90,90'],
             'longitude'       => ['required', 'numeric', 'between:-180,180'],
             'total_ports'     => ['required', 'integer', 'min:1', 'max:256'],
-            'used_ports'      => ['nullable', 'integer', 'min:0'],
             'status'          => ['required', 'in:active,full,maintenance,damaged'],
             'photo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'address'         => ['nullable', 'string', 'max:500'],
@@ -272,13 +258,13 @@ class OdpController extends Controller
             'latitude'        => (string) $validated['latitude'],
             'longitude'       => (string) $validated['longitude'],
             'total_ports'     => (int) $validated['total_ports'],
-            'used_ports'      => (int) ($validated['used_ports'] ?? 0),
             'status'          => $validated['status'],
             'photo_path'      => $photoPath,
             'address'         => $validated['address'] ?? null,
             'notes'           => $validated['notes'] ?? null,
             'created_by'      => $user->id,
         ]);
+        $odp->refreshPortUsage();
 
         BroadcastOdpToBillingInstancesJob::dispatch($odp);
         Cache::forget('odp_customer_billing_nodes_map');
@@ -307,17 +293,21 @@ class OdpController extends Controller
         if (!empty($billingNodeId)) {
             $tenant = BillingInstance::findOrFail($billingNodeId);
             $count = $syncService->syncTenant($tenant, $fresh);
-            $message = "Berhasil menyinkronkan {$count} ODP dari server billing [{$tenant->tenant_code}] {$tenant->name}.";
+            $message = $count > 0
+                ? "Berhasil menyinkronkan {$count} ODP dari server billing [{$tenant->tenant_code}] {$tenant->name}."
+                : "Tidak ada data ODP yang diterima dari server billing [{$tenant->tenant_code}] {$tenant->name}. Periksa koneksi dan API key-nya.";
             $res = [
-                'success'      => true,
+                'success'      => $count > 0,
                 'message'      => $message,
                 'total_synced' => $count,
                 'tenants'      => [$tenant->tenant_code => $count],
             ];
         } else {
-            $res = $syncService->syncAll($fresh);
-            $message = "Sinkronisasi selesai! Total {$res['total_synced']} data ODP berhasil disinkronkan dari seluruh server billing ({$res['total_physical_boxes']} titik fisik ODP).";
-            $res['message'] = $message;
+            // Queued per billing: waiting for every unreachable server here would outlast the web request.
+            $tenants = BillingInstance::where('is_active', true)->get();
+            $tenants->each(fn (BillingInstance $tenant) => SyncOdpsJob::dispatch($tenant, $fresh));
+            $message = "Sinkronisasi ODP dari {$tenants->count()} server billing sedang diproses di background.";
+            $res = ['success' => true, 'message' => $message];
         }
 
         Cache::forget('odp_customer_billing_nodes_map');
@@ -326,7 +316,7 @@ class OdpController extends Controller
             return response()->json($res);
         }
 
-        return redirect()->route('odp.index')->with('success', $message);
+        return redirect()->route('odp.index')->with($res['success'] ? 'success' : 'error', $message);
     }
 
     public function show(string|int $id)
@@ -362,7 +352,6 @@ class OdpController extends Controller
             'latitude'        => ['required', 'numeric', 'between:-90,90'],
             'longitude'       => ['required', 'numeric', 'between:-180,180'],
             'total_ports'     => ['required', 'integer', 'min:1', 'max:256'],
-            'used_ports'      => ['nullable', 'integer', 'min:0'],
             'status'          => ['required', 'in:active,full,maintenance,damaged'],
             'photo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'address'         => ['nullable', 'string', 'max:500'],
@@ -395,11 +384,11 @@ class OdpController extends Controller
             'latitude'        => (string) $validated['latitude'],
             'longitude'       => (string) $validated['longitude'],
             'total_ports'     => (int) $validated['total_ports'],
-            'used_ports'      => (int) ($validated['used_ports'] ?? $odp->used_ports),
             'status'          => $validated['status'],
             'photo_path'      => $photoPath,
             'address'         => $validated['address'] ?? null,
-            'notes'           => $validated['notes'] ?? null,
+            // An empty string means cleared on purpose; null lets a sync fill in the note from billing.
+            'notes'           => $validated['notes'] ?? ($odp->notes === null ? null : ''),
             'code_odp'        => $newCode,
         ];
 
@@ -412,6 +401,8 @@ class OdpController extends Controller
                 // next sync confirms it; pushing now could create the new code before the rename arrives.
                 Customer::where('odp_name', $oldCode)->update(['odp_name' => $newCode, 'port_changed_at' => now()]);
             }
+
+            $odp->refreshPortUsage();
         });
 
         BroadcastOdpToBillingInstancesJob::dispatch($odp, $newCode !== $oldCode ? $oldCode : null);

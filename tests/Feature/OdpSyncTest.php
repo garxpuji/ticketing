@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SyncOdpsJob;
 use App\Models\BillingInstance;
 use App\Models\Odp;
 use App\Models\User;
 use App\Services\OdpSyncService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class OdpSyncTest extends TestCase
@@ -55,26 +57,13 @@ class OdpSyncTest extends TestCase
 
     public function test_admin_can_trigger_odp_sync_via_controller(): void
     {
-        // Mock OdpSyncService
-        $this->mock(OdpSyncService::class, function ($mock) {
-            $mock->shouldReceive('syncAll')
-                ->once()
-                ->with(false)
-                ->andReturn([
-                    'success'              => true,
-                    'total_synced'         => 10,
-                    'tenants'              => ['BILL-SYNC-TEST' => 10],
-                    'total_physical_boxes' => 10,
-                ]);
-        });
+        $this->mock(OdpSyncService::class, fn ($mock) => $mock->shouldNotReceive('syncTenant'));
+        Queue::fake();
 
-        $response = $this->actingAs($this->admin)->postJson(route('odp.sync'));
+        $this->actingAs($this->admin)->postJson(route('odp.sync'))->assertOk()->assertJson(['success' => true]);
 
-        $response->assertStatus(200)
-            ->assertJson([
-                'success'      => true,
-                'total_synced' => 10,
-            ]);
+        // One background job per billing, so an unreachable server never blocks the page.
+        Queue::assertPushed(SyncOdpsJob::class, 1);
     }
 
     public function test_odp_sync_artisan_command_executes_successfully(): void

@@ -113,7 +113,7 @@ class MapController extends Controller
                 $unmarkedQuery->search($unmarkedSearch);
             }
 
-            $unmarkedCustomers = $unmarkedQuery->latest('updated_at')
+            $unmarkedCustomers = $unmarkedQuery->latest('updated_at')->orderBy('id')
                 ->paginate(15, ['*'], 'unmarked_page')
                 ->withQueryString();
         }

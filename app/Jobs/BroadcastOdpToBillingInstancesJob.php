@@ -75,7 +75,7 @@ class BroadcastOdpToBillingInstancesJob implements ShouldQueue
             'latitude'    => $this->odp->latitude,
             'longitude'   => $this->odp->longitude,
             'total_ports' => $this->odp->total_ports,
-            'notes'       => $this->odp->notes ?? $this->odp->name,
+            'notes'       => $this->odp->notes ?: null,
         ]);
 
         // Billing still runs an older Central.php, so retrying is pointless.
@@ -94,8 +94,7 @@ class BroadcastOdpToBillingInstancesJob implements ShouldQueue
             'latitude'   => $this->odp->latitude,
             'longitude'  => $this->odp->longitude,
             'total_port' => $this->odp->total_ports,
-            'remark'     => $this->odp->notes ?? $this->odp->name,
-        ];
+        ] + ($this->odp->notes ? ['remark' => $this->odp->notes] : []);
 
         $rows = fn (string $code) => $connection->table('m_odp')->whereIn('code_odp', ["ODP-{$code}", $code]);
 
@@ -104,7 +103,7 @@ class BroadcastOdpToBillingInstancesJob implements ShouldQueue
         } elseif ($this->oldCode && $rows($this->cleanCode($this->oldCode))->exists()) {
             $rows($this->cleanCode($this->oldCode))->update($data + ['code_odp' => $code]);
         } else {
-            $connection->table('m_odp')->insert($data + ['code_odp' => $code, 'created' => time(), 'create_by' => 0]);
+            $connection->table('m_odp')->insert($data + ['remark' => '-', 'code_odp' => $code, 'created' => time(), 'create_by' => 0]);
         }
     }
 

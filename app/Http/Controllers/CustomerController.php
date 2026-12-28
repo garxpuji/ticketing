@@ -47,7 +47,8 @@ class CustomerController extends Controller
             $query->latest('updated_at');
         }
 
-        $customers = $query->paginate(25)->withQueryString();
+        // A billing sync gives thousands of rows the same updated_at; without the ID, pages repeat and skip rows.
+        $customers = $query->orderBy('id')->paginate(25)->withQueryString();
 
         $stats = Customer::toBase()
             ->selectRaw("

@@ -39,8 +39,12 @@ class SendTicketTelegramNotificationJob implements ShouldQueue
         public string $event,
         public ?string $remark = null,
         public ?User $actor = null,
-        public ?array $destination = null
-    ) {}
+        public ?array $destination = null,
+        public ?string $status = null
+    ) {
+        // The ticket may have moved on by the time the worker sends this.
+        $this->status ??= $ticket->status;
+    }
 
     public function handle(TelegramService $telegramService): void
     {
@@ -50,12 +54,12 @@ class SendTicketTelegramNotificationJob implements ShouldQueue
 
         if ($this->destination === null) {
             foreach ($telegramService->resolveDestinations($this->ticket) as $destination) {
-                self::dispatch($this->ticket, $this->event, $this->remark, $this->actor, $destination);
+                self::dispatch($this->ticket, $this->event, $this->remark, $this->actor, $destination, $this->status);
             }
             return;
         }
 
-        if (!$telegramService->sendTicketNotification($this->ticket, $this->event, $this->remark ?? '', $this->actor, [$this->destination])) {
+        if (!$telegramService->sendTicketNotification($this->ticket, $this->event, $this->remark ?? '', $this->actor, [$this->destination], $this->status)) {
             throw new \RuntimeException("Notifikasi Telegram ke {$this->destination['source']} gagal terkirim.");
         }
     }

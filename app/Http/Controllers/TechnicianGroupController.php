@@ -41,7 +41,7 @@ class TechnicianGroupController extends Controller implements HasMiddleware
             });
         }
 
-        $groups = $query->latest()->paginate(10)->withQueryString();
+        $groups = $query->latest()->latest('id')->paginate(10)->withQueryString();
 
         $totalGroups = TechnicianGroup::count();
         $activeGroups = TechnicianGroup::where('is_active', true)->count();

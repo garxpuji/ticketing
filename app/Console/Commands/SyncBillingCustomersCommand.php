@@ -312,7 +312,8 @@ class SyncBillingCustomersCommand extends Command
             foreach ($rows as &$row) {
                 $customer = $current->get($row['remote_customer_id']);
                 $before = $portsBefore->get($row['remote_customer_id']);
-                $row += ['ip_address' => $customer?->ip_address];
+                // Billing sends no IP while a router is unreachable; the last known one is still useful.
+                $row['ip_address'] = ($row['ip_address'] ?? null) ?: $customer?->ip_address;
 
                 // A port that was unsent before the fetch, or moved during it, is newer than what billing returned.
                 if ($customer && $before && ($before->port_changed_at

@@ -541,14 +541,10 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label for="addTotalPorts" class="block text-xs font-semibold mb-1">Kapasitas Port *</label>
                     <input type="number" id="addTotalPorts" name="total_ports" value="16" min="1" max="256" required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
-                </div>
-                <div>
-                    <label for="addUsedPorts" class="block text-xs font-semibold mb-1">Port Terpakai</label>
-                    <input type="number" id="addUsedPorts" name="used_ports" value="0" min="0" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                 </div>
                 <div>
                     <label for="addStatusOdp" class="block text-xs font-semibold mb-1">Status ODP *</label>
@@ -643,14 +639,10 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label for="editTotalPorts" class="block text-xs font-semibold mb-1">Kapasitas Port *</label>
                     <input type="number" name="total_ports" id="editTotalPorts" min="1" max="256" required class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
-                </div>
-                <div>
-                    <label for="editUsedPorts" class="block text-xs font-semibold mb-1">Port Terpakai</label>
-                    <input type="number" name="used_ports" id="editUsedPorts" min="0" class="w-full px-3 py-2 min-h-[42px] sm:min-h-[40px] gn-input text-xs">
                 </div>
                 <div>
                     <label for="editStatus" class="block text-xs font-semibold mb-1">Status ODP *</label>
@@ -1199,7 +1191,6 @@ function openEditOdpModal(target) {
     document.getElementById('editLatitude').value = odp.latitude || '';
     document.getElementById('editLongitude').value = odp.longitude || '';
     document.getElementById('editTotalPorts').value = odp.total_ports || 16;
-    document.getElementById('editUsedPorts').value = odp.used_ports || 0;
     document.getElementById('editStatus').value = odp.status || 'active';
     document.getElementById('editAddress').value = odp.address || '';
     document.getElementById('editNotes').value = odp.notes || '';

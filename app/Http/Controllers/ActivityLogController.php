@@ -38,7 +38,7 @@ class ActivityLogController extends Controller
             });
         }
 
-        $activities = $query->paginate(20)->withQueryString();
+        $activities = $query->latest('id')->paginate(20)->withQueryString();
 
         return view('activities.index', compact('activities', 'user'));
     }

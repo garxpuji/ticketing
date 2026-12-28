@@ -42,7 +42,7 @@ class TicketWebController extends Controller
         $query = Ticket::with(['billingInstance', 'assignedTechnician.technicianGroup', 'technicianGroup']);
         $dateFilter = $this->ticketFilter->apply($query, $request, $user, true);
 
-        $tickets = $query->latest()->paginate(15)->withQueryString();
+        $tickets = $query->latest()->latest('id')->paginate(15)->withQueryString();
 
         // Keep quick status counts aligned with active date and scope filters.
         $baseCountQuery = Ticket::query();
@@ -325,10 +325,11 @@ class TicketWebController extends Controller
         elseif (str_contains($ua, 'Linux')) $os = 'Linux';
 
         $browser = 'Chrome 153.0.0.0';
-        if (preg_match('/Chrome\/([0-9\.]+)/i', $ua, $matches)) {
-            $browser = 'Chrome ' . $matches[1];
-        } elseif (preg_match('/Edg\/([0-9\.]+)/i', $ua, $matches)) {
+        // Edge also names Chrome in its user agent, so it has to be checked first.
+        if (preg_match('/Edg(?:A|iOS)?\/([0-9\.]+)/i', $ua, $matches)) {
             $browser = 'Edge ' . $matches[1];
+        } elseif (preg_match('/Chrome\/([0-9\.]+)/i', $ua, $matches)) {
+            $browser = 'Chrome ' . $matches[1];
         } elseif (preg_match('/Firefox\/([0-9\.]+)/i', $ua, $matches)) {
             $browser = 'Firefox ' . $matches[1];
         } elseif (preg_match('/Safari\/([0-9\.]+)/i', $ua, $matches)) {

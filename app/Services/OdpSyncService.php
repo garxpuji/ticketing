@@ -16,32 +16,6 @@ class OdpSyncService
     /**
      * @param callable|null $onProgress function(string $message, ?int $current, ?int $max)
      */
-    public function syncAll(bool $fresh = false, ?callable $onProgress = null): array
-    {
-        $tenants = BillingInstance::where('is_active', true)->get();
-        $results = [];
-        $totalSynced = 0;
-
-        foreach ($tenants as $tenant) {
-            if ($onProgress) {
-                $onProgress("Memproses node [{$tenant->tenant_code}] {$tenant->name}...", null, null);
-            }
-
-            $count = $this->syncTenant($tenant, $fresh, $onProgress);
-            $results[$tenant->tenant_code] = $count;
-            $totalSynced += $count;
-        }
-
-        $this->propagatePhysicalBoxAttributes();
-
-        return [
-            'success'              => true,
-            'total_synced'         => $totalSynced,
-            'tenants'              => $results,
-            'total_physical_boxes' => Odp::distinct('code_odp')->count('code_odp'),
-        ];
-    }
-
     public function syncTenant(BillingInstance $tenant, bool $fresh = false, ?callable $onProgress = null): int
     {
         if (!empty($tenant->db_database)) {
@@ -113,11 +87,6 @@ class OdpSyncService
             ->pluck('latitude', 'code_odp')
             ->toArray();
 
-        $surveyedPhotos = Odp::whereNotNull('photo_path')
-            ->where('photo_path', '!=', '')
-            ->pluck('photo_path', 'code_odp')
-            ->toArray();
-
         // Deduplicate remote rows by normalized code (handling duplicates in remote m_odp)
         $grouped = [];
         foreach ($remoteRows as $row) {
@@ -187,14 +156,9 @@ class OdpSyncService
                 }
             }
 
-            // Photo: Remote > Existing record > Global surveyed
-            $photoPath = !empty($row->document) && $row->document !== '-' ? trim($row->document) : null;
-            if (empty($photoPath) && $existing && !empty($existing->photo_path)) {
-                $photoPath = $existing->photo_path;
-            }
-            if (empty($photoPath) && isset($surveyedPhotos[$normalizedCode])) {
-                $photoPath = $surveyedPhotos[$normalizedCode];
-            }
+            // The billing file does not exist in Central, so it must never replace a photo uploaded here.
+            $photoPath = $existing?->photo_path
+                ?: (!empty($row->document) && $row->document !== '-' ? trim($row->document) : null);
 
             $totalPorts = !empty($row->total_port) ? (int)$row->total_port : ($existing?->total_ports ?? 16);
             if ($totalPorts < 1) $totalPorts = 16;
@@ -209,7 +173,8 @@ class OdpSyncService
             if (!empty($row->no_pole) && trim($row->no_pole) !== '-' && trim($row->no_pole) !== '0') {
                 $notesParts[] = 'Tiang: ' . trim($row->no_pole);
             }
-            $notes = !empty($notesParts) ? implode(' | ', $notesParts) : ($existing?->notes ?? null);
+            // Central is the ODP master: billing only fills in a note that was never set here.
+            $notes = $existing?->notes ?? (!empty($notesParts) ? implode(' | ', $notesParts) : null);
 
             $defaultUserId = User::where('role', 'admin')->value('id') ?? User::first()?->id ?? null;
 
@@ -286,15 +251,15 @@ class OdpSyncService
                         $finalLat = $useRemoteGps ? $remoteGps['latitude'] : $existingOdp?->latitude;
                         $finalLng = $useRemoteGps ? $remoteGps['longitude'] : $existingOdp?->longitude;
 
-                        // Photo: Keep existing survey photo if remote has none
+                        // A photo uploaded in Central wins over the file name from billing.
                         $photo = !empty($odpItem['photo']) && $odpItem['photo'] !== '-' ? trim($odpItem['photo']) : null;
                         if (empty($photo) && !empty($odpItem['photo_path']) && $odpItem['photo_path'] !== '-') {
                             $photo = trim($odpItem['photo_path']);
                         }
-                        $finalPhoto = !empty($photo) ? $photo : ($existingOdp?->photo_path ?? null);
+                        $finalPhoto = $existingOdp?->photo_path ?: $photo;
 
-                        $notes = $odpItem['notes'] ?? $odpItem['remark'] ?? null;
-                        $finalNotes = !empty($notes) ? $notes : ($existingOdp?->notes ?? null);
+                        $notes = trim((string) ($odpItem['notes'] ?? $odpItem['remark'] ?? ''));
+                        $finalNotes = $existingOdp?->notes ?? (in_array($notes, ['', '-'], true) ? null : $notes);
 
                         $defaultUserId = User::where('role', 'admin')->value('id') ?? User::first()?->id ?? null;
 
@@ -329,51 +294,5 @@ class OdpSyncService
         }
 
         return 0;
-    }
-
-    /**
-     * Cross-propagate surveyed coordinates and photos across physical ODP boxes.
-     * If ODP-A1 on node 1 has surveyed coordinates or photo, share them to ODP-A1 on node 2 and node 3.
-     */
-    protected function propagatePhysicalBoxAttributes(): void
-    {
-        $coords = Odp::whereNotNull('latitude')
-            ->where('latitude', '!=', '')
-            ->where('latitude', '!=', '0')
-            ->select('code_odp', 'latitude', 'longitude')
-            ->get()
-            ->unique('code_odp');
-
-        foreach ($coords as $box) {
-            Odp::where('code_odp', $box->code_odp)
-                ->where(function ($q) {
-                    $q->whereNull('latitude')
-                      ->orWhere('latitude', '')
-                      ->orWhere('latitude', '0');
-                })
-                ->update([
-                    'latitude'  => $box->latitude,
-                    'longitude' => $box->longitude,
-                ]);
-        }
-
-        $photos = Odp::whereNotNull('photo_path')
-            ->where('photo_path', '!=', '')
-            ->where('photo_path', '!=', '-')
-            ->select('code_odp', 'photo_path')
-            ->get()
-            ->unique('code_odp');
-
-        foreach ($photos as $box) {
-            Odp::where('code_odp', $box->code_odp)
-                ->where(function ($q) {
-                    $q->whereNull('photo_path')
-                      ->orWhere('photo_path', '')
-                      ->orWhere('photo_path', '-');
-                })
-                ->update([
-                    'photo_path' => $box->photo_path,
-                ]);
-        }
     }
 }

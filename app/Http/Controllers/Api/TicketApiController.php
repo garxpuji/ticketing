@@ -110,6 +110,7 @@ class TicketApiController extends Controller
         $tickets = Ticket::where('billing_instance_id', $tenant->id)
             ->with(['assignedTechnician:id,name,phone', 'timelines'])
             ->latest()
+            ->latest('id')
             ->paginate(20);
 
         return response()->json([

@@ -211,7 +211,7 @@ class TelegramService
      * @param 'ticket_created'|'technician_assigned'|'status_updated' $eventType
      * @param array<int, array{chat_id: string, topic_id: ?string, source: string}>|null $destinations
      */
-    public function sendTicketNotification(Ticket $ticket, string $eventType, ?string $remark = null, ?User $actor = null, ?array $destinations = null): bool
+    public function sendTicketNotification(Ticket $ticket, string $eventType, ?string $remark = null, ?User $actor = null, ?array $destinations = null, ?string $status = null): bool
     {
         if (!$this->isConfigured()) {
             return false;
@@ -219,7 +219,7 @@ class TelegramService
 
         $ticket->loadMissing(['billingInstance', 'assignedTechnician.technicianGroup', 'technicianGroup']);
 
-        $status = strtolower($ticket->status instanceof TicketStatus ? $ticket->status->value : (string) $ticket->status);
+        $status = strtolower($status ?? ($ticket->status instanceof TicketStatus ? $ticket->status->value : (string) $ticket->status));
         switch ($eventType) {
             case 'ticket_created':
                 $headerTitle = "🆕 <b>TIKET GANGGUAN BARU</b>";

@@ -130,6 +130,8 @@ Isi `remote_ticket_id` dengan nomor yang unik per tiket. Jika nomor yang sama di
 ### B. Sinkronisasi Data Pelanggan (`POST /api/v1/sync-customer`)
 Mendukung pengiriman data pelanggan **satuan** (saat tambah/update pelanggan baru) maupun **batch array** (sinkronisasi massal).
 
+Kolom yang tidak dikirim tidak mengubah data di Central. Kolom yang dikirim `null` dikosongkan, kecuali `ip_address`: IP terakhir tetap disimpan.
+
 * **URL**: `http://central-ticket-system.test/api/v1/sync-customer`
 * **Method**: `POST`
 * **Headers**: `X-API-KEY: [API_KEY_BILLING_ANDA]`

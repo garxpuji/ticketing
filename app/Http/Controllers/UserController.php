@@ -52,7 +52,7 @@ class UserController extends Controller implements HasMiddleware
             });
         }
 
-        $users = $query->latest()->paginate(10)->withQueryString();
+        $users = $query->latest()->latest('id')->paginate(10)->withQueryString();
 
         $totalUsers = User::count();
         $adminCount = User::where('role', 'admin')->count();

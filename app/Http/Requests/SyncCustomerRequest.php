@@ -16,6 +16,20 @@ class SyncCustomerRequest extends FormRequest
         return true;
     }
 
+    // JSON clients may send coordinates as numbers.
+    protected function prepareForValidation(): void
+    {
+        $asText = fn (array $item) => array_merge($item, array_map(
+            fn ($value) => is_int($value) || is_float($value) ? (string) $value : $value,
+            array_intersect_key($item, ['latitude' => 1, 'longitude' => 1])
+        ));
+
+        $data = $this->isJson() ? $this->json()->all() : [];
+        $data && array_is_list($data)
+            ? $this->json()->replace(array_map(fn ($item) => is_array($item) ? $asText($item) : $item, $data))
+            : $this->merge($asText($this->only(['latitude', 'longitude'])));
+    }
+
     /**
      * Get the validation rules that apply to the request.
      * Supports both single customer JSON object and batch customer array payloads.

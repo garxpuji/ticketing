@@ -13,6 +13,15 @@ class StoreTicketRequest extends FormRequest
         return true;
     }
 
+    // JSON clients may send coordinates as numbers.
+    protected function prepareForValidation(): void
+    {
+        $this->merge(array_map(
+            fn ($value) => is_int($value) || is_float($value) ? (string) $value : $value,
+            $this->only(['latitude', 'longitude'])
+        ));
+    }
+
     /**
      * @return array<string, array<int, string>>
      */

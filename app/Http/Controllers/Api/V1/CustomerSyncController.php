@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SyncCustomerRequest;
+use App\Models\BillingInstance;
 use App\Models\Customer;
+use App\Models\Odp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class CustomerSyncController extends Controller
 {
@@ -32,38 +35,13 @@ class CustomerSyncController extends Controller
         $isBatch = is_array($payload) && array_is_list($payload);
         $records = $isBatch ? $payload : [$payload];
 
-        $upsertData = [];
-
-        foreach ($records as $item) {
-            $upsertData[] = [
-                'billing_node_id' => $tenant->id,
-                'remote_customer_id' => (int) $item['remote_customer_id'],
-                'no_services' => (string) $item['no_services'],
-                'name' => (string) $item['name'],
-                'phone' => isset($item['phone']) ? (string) $item['phone'] : null,
-                'address' => isset($item['address']) ? (string) $item['address'] : null,
-                'odp_name' => isset($item['odp_name']) ? (string) $item['odp_name'] : null,
-                'port_number' => !empty($item['port_number']) ? (int) $item['port_number'] : (!empty($item['no_port_odp']) ? (int) $item['no_port_odp'] : null),
-                'ip_address' => !empty($item['ip_address']) ? (string) $item['ip_address'] : (!empty($item['ip']) ? (string) $item['ip'] : null),
-                'pppoe_user' => !empty($item['pppoe_user']) ? (string) $item['pppoe_user'] : (!empty($item['user_mikrotik']) ? (string) $item['user_mikrotik'] : null),
-                'latitude' => isset($item['latitude']) ? (string) $item['latitude'] : null,
-                'longitude' => isset($item['longitude']) ? (string) $item['longitude'] : null,
-                'package_name' => isset($item['package_name']) ? (string) $item['package_name'] : null,
-                'monthly_fee' => isset($item['monthly_fee']) ? (float) $item['monthly_fee'] : null,
-                'status' => isset($item['status']) ? (string) $item['status'] : 'active',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ];
-        }
-
-        // Perform chunked bulk upsert inside transaction to prevent MariaDB placeholder limit crash
-        \Illuminate\Support\Facades\DB::transaction(function () use ($upsertData) {
-            foreach (array_chunk($upsertData, 300) as $chunk) {
-                Customer::syncFromBilling($chunk);
+        DB::transaction(function () use ($tenant, $records, $now) {
+            foreach (array_chunk($records, 300) as $chunk) {
+                $this->store($tenant, $chunk, $now);
             }
         });
 
-        $count = count($upsertData);
+        $count = count($records);
 
         return response()->json([
             'success' => true,
@@ -75,5 +53,48 @@ class CustomerSyncController extends Controller
                 'name' => $tenant->name,
             ]
         ], 200);
+    }
+
+    private function store(BillingInstance $tenant, array $records, Carbon $now): void
+    {
+        $existing = Customer::where('billing_node_id', $tenant->id)
+            ->whereIn('remote_customer_id', array_map(fn (array $item) => (int) $item['remote_customer_id'], $records))
+            ->lockForUpdate()->get()->toBase()->keyBy('remote_customer_id');
+        $rows = [];
+
+        foreach ($records as $item) {
+            $customer = $existing->get((int) $item['remote_customer_id']);
+            // Fields missing from the request keep their value; fields sent as null are cleared.
+            $value = fn (string $field) => array_key_exists($field, $item) ? $item[$field] : $customer?->{$field};
+            $odpName = filled($value('odp_name')) ? Odp::normalizeCode((string) $value('odp_name')) : null;
+            $port = array_key_exists('port_number', $item) || array_key_exists('no_port_odp', $item)
+                ? (($item['port_number'] ?? null) ?: ($item['no_port_odp'] ?? null))
+                : ($odpName === $customer?->odp_name ? $customer?->port_number : null);
+
+            $rows[] = [
+                'billing_node_id' => $tenant->id,
+                'remote_customer_id' => (int) $item['remote_customer_id'],
+                'no_services' => (string) $item['no_services'],
+                'name' => (string) $item['name'],
+                'phone' => $value('phone'),
+                'address' => $value('address'),
+                'odp_name' => $odpName,
+                'port_number' => $port ? (int) $port : null,
+                'ip_address' => ($item['ip_address'] ?? null) ?: $customer?->ip_address,
+                'pppoe_user' => $value('pppoe_user'),
+                'latitude' => $value('latitude'),
+                'longitude' => $value('longitude'),
+                'package_name' => $value('package_name'),
+                'monthly_fee' => $value('monthly_fee'),
+                'status' => ($item['status'] ?? null) ?: ($customer?->status ?? 'active'),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        Customer::syncFromBilling($rows);
+
+        $codes = $existing->pluck('odp_name')->merge(array_column($rows, 'odp_name'))->filter()->unique();
+        Odp::whereIn('code_odp', $codes)->get()->each->refreshPortUsage();
     }
 }
