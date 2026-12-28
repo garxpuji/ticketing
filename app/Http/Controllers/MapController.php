@@ -145,10 +145,12 @@ class MapController extends Controller
         ]);
 
         $customer = Customer::findOrFail($id);
-        $customer->update([
-            'latitude'  => (string) $request->latitude,
-            'longitude' => (string) $request->longitude,
-        ]);
+        // gps_verified_at keeps the next billing sync from overwriting this location.
+        $customer->forceFill([
+            'latitude'        => (string) $request->latitude,
+            'longitude'       => (string) $request->longitude,
+            'gps_verified_at' => now(),
+        ])->save();
 
         if ($request->wantsJson()) {
             return response()->json([

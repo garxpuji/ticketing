@@ -85,6 +85,8 @@ Agar API Key tidak bocor ke repositori GitHub publik:
 ### A. Kirim Tiket Gangguan Baru (`POST /api/v1/tickets`)
 Dipanggil oleh CI3 saat pelanggan atau admin membuat tiket gangguan baru di aplikasi billing.
 
+Isi `remote_ticket_id` dengan nomor yang unik per tiket. Jika nomor yang sama dikirim lagi, Central membalas `200` dengan tiket yang sudah ada, bukan membuat tiket baru.
+
 * **URL**: `http://central-ticket-system.test/api/v1/tickets`
 * **Method**: `POST`
 * **Headers**:
@@ -283,6 +285,16 @@ public function api_callback()
         ->set_output(json_encode(['success' => true, 'message' => 'Callback processed']));
 }
 ```
+
+---
+
+### Endpoint ODP dan Port di `Central.php`
+Central memanggil dua endpoint ini setiap kali data ODP diubah, dengan header `X-API-KEY`:
+
+* **`POST /central/odp_sync`**: menambah atau memperbarui satu ODP di `m_odp`. Isi: `code_odp`, `old_code` (saat kode diganti), `latitude`, `longitude`, `total_ports`, `notes`.
+* **`POST /central/customer_port`**: memasang, memindahkan, atau melepas port pelanggan. Isi: `customer_id`, `no_services`, `code_odp`, `port_number`. Jika `code_odp` kosong, pelanggan dilepas dari ODP.
+
+Selama billing masih memakai `Central.php` versi lama, perubahan port tetap tersimpan di Central dan dikirim ulang pada setiap sinkronisasi pelanggan. Jika `csrf_protection` aktif di CI3, tambahkan `central/.*` ke `csrf_exclude_uris`.
 
 ---
 

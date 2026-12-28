@@ -57,6 +57,28 @@ class Odp extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public static function normalizeCode(string $code): string
+    {
+        $clean = preg_replace('/^ODP-/i', '', trim($code));
+        $clean = preg_replace('/-C[0-9]+$/i', '', trim((string) $clean));
+
+        return 'ODP-' . strtoupper(trim((string) $clean));
+    }
+
+    public function refreshPortUsage(): void
+    {
+        $used = $this->customers()->whereNotNull('port_number')->distinct()->count('port_number');
+        $status = $this->status;
+
+        if ($status === 'active' && $used >= $this->total_ports) {
+            $status = 'full';
+        } elseif ($status === 'full' && $used < $this->total_ports) {
+            $status = 'active';
+        }
+
+        $this->update(['used_ports' => $used, 'status' => $status]);
+    }
+
     public function customers(): HasMany
     {
         return $this->hasMany(Customer::class, 'odp_name', 'code_odp');

@@ -134,14 +134,18 @@ class DatabaseBackupService
             }
         }
 
+        // Warnings must never end up inside the SQL file, where they break a restore.
+        $errorPath = $outputPath . '.err';
+
         $command = sprintf(
-            'mysqldump %s --host=%s --port=%s --user=%s %s > %s 2>&1',
+            'mysqldump %s --host=%s --port=%s --user=%s %s > %s 2> %s',
             $cnfArg,
             escapeshellarg($host),
             escapeshellarg((string) $port),
             escapeshellarg($user),
             escapeshellarg($db),
-            escapeshellarg($outputPath)
+            escapeshellarg($outputPath),
+            escapeshellarg($errorPath)
         );
 
         $output = [];
@@ -152,6 +156,11 @@ class DatabaseBackupService
         } finally {
             if ($tempCnf && File::exists($tempCnf)) {
                 @unlink($tempCnf);
+            }
+            $errors = trim((string) @file_get_contents($errorPath));
+            @unlink($errorPath);
+            if ($errors !== '') {
+                Log::warning('mysqldump: ' . $errors);
             }
         }
 

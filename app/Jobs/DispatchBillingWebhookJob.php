@@ -16,9 +16,11 @@ class DispatchBillingWebhookJob implements ShouldQueue
 {
     use Queueable, InteractsWithQueue, SerializesModels;
 
-    public int $tries = 3;
-    public int $backoff = 10;
-    public int $timeout = 10;
+    public int $tries = 5;
+    public int $timeout = 30;
+
+    /** @var array<int, int> */
+    public array $backoff = [10, 60, 300, 1800];
 
     /**
      * @param array<string, mixed> $payload
@@ -36,31 +38,32 @@ class DispatchBillingWebhookJob implements ShouldQueue
             return;
         }
 
-        try {
-            $timestamp = time();
-            $payloadJson = json_encode($this->payload, JSON_THROW_ON_ERROR);
-            $signature = hash_hmac('sha256', "{$timestamp}.{$payloadJson}", $this->billingInstance->api_key ?? '');
+        $payload = $this->payload;
 
-            $response = $this->billingInstance->httpClient(8)->withHeaders([
-                'X-Central-Signature' => $signature,
-                'X-Central-Timestamp' => (string) $timestamp,
-                'Content-Type'        => 'application/json',
-            ])->post($url, $this->payload);
-
-            if ($response->successful()) {
-                if ($this->ticketId) {
-                    $resData = $response->json();
-                    if (!empty($resData['help_id'])) {
-                        Ticket::where('id', $this->ticketId)->update(['remote_ticket_id' => $resData['help_id']]);
-                    }
-                }
-            } else {
-                $snippet = substr($response->body(), 0, 200);
-                Log::warning("Billing webhook failed for {$this->billingInstance->name} (HTTP {$response->status()}): {$snippet}");
-            }
-        } catch (\Throwable $e) {
-            Log::warning("Billing webhook exception for {$this->billingInstance->name}: " . $e->getMessage());
+        // A retried update may arrive after newer ones, so always report the current status.
+        if ($this->ticketId && isset($payload['status'])) {
+            $payload['status'] = Ticket::whereKey($this->ticketId)->value('status') ?? $payload['status'];
         }
+
+        $timestamp = time();
+        $payloadJson = json_encode($payload, JSON_THROW_ON_ERROR);
+        $signature = hash_hmac('sha256', "{$timestamp}.{$payloadJson}", $this->billingInstance->api_key ?? '');
+
+        // Failures are thrown so the queue retries them.
+        $response = $this->billingInstance->httpClient(10)->withHeaders([
+            'X-Central-Signature' => $signature,
+            'X-Central-Timestamp' => (string) $timestamp,
+        ])->withBody($payloadJson, 'application/json')->post($url)->throw();
+
+        $helpId = $response->json('help_id');
+        if ($this->ticketId && $helpId && ($payload['event'] ?? null) === 'ticket_created') {
+            Ticket::whereKey($this->ticketId)->update(['remote_ticket_id' => $helpId]);
+        }
+    }
+
+    public function failed(?\Throwable $exception): void
+    {
+        Log::error("Billing webhook failed for {$this->billingInstance->name}: " . $exception?->getMessage());
     }
 
     private function resolveCallbackUrl(BillingInstance $instance): ?string

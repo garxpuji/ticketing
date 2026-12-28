@@ -74,11 +74,11 @@ class UserController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'name'                => 'required|string|max:255',
             'email'               => 'required|email|unique:users,email',
-            'phone'               => 'nullable|string|max:20',
+            'phone'               => 'nullable|string|max:20|unique:users,phone',
             'role'                => 'required|in:admin,operator,technician',
             'technician_group_id' => 'nullable|exists:technician_groups,id',
             'password'            => 'required|string|min:8',
-        ]);
+        ], ['phone.unique' => 'Nomor telepon sudah dipakai user lain.']);
 
         User::create([
             'name'                => $validated['name'],
@@ -100,12 +100,12 @@ class UserController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'name'                => 'required|string|max:255',
             'email'               => ['required', 'email', Rule::unique('users')->ignore($user->id)],
-            'phone'               => 'nullable|string|max:20',
+            'phone'               => ['nullable', 'string', 'max:20', Rule::unique('users')->ignore($user->id)],
             'role'                => 'required|in:admin,operator,technician',
             'technician_group_id' => 'nullable|exists:technician_groups,id',
             'is_active'           => 'required|boolean',
             'password'            => 'nullable|string|min:8',
-        ]);
+        ], ['phone.unique' => 'Nomor telepon sudah dipakai user lain.']);
 
         // Prevent logged-in administrator from locking themselves out
         if ($user->id === Auth::id()) {

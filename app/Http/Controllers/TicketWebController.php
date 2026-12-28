@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -167,8 +168,10 @@ class TicketWebController extends Controller
         }
 
         $request->validate([
-            'technician_id'       => 'required|exists:users,id',
+            'technician_id'       => ['required', Rule::exists('users', 'id')->where('role', UserRole::Technician->value)->where('is_active', true)],
             'technician_group_id' => 'nullable|exists:technician_groups,id',
+        ], [
+            'technician_id.exists' => 'Pilih teknisi yang masih aktif.',
         ]);
 
         $ticket = Ticket::findOrFail($id);
@@ -206,15 +209,17 @@ class TicketWebController extends Controller
 
         if ($ticket->billingInstance) {
             DispatchBillingWebhookJob::dispatch($ticket->billingInstance, [
-                'event'            => 'technician_assigned',
-                'ticket_number'    => $ticket->ticket_number,
-                'remote_ticket_id' => $ticket->remote_ticket_id ?? $ticket->ticket_number,
-                'status'           => $ticket->status,
-                'remark'           => $remark,
-                'technician_name'  => $technician->name,
-                'updated_by_name'  => $user->name,
-                'updated_by_role'  => $user->role,
-            ]);
+                'event'               => 'technician_assigned',
+                'no_services'         => $ticket->no_services,
+                'problem_description' => $ticket->problem_description,
+                'ticket_number'       => $ticket->ticket_number,
+                'remote_ticket_id'    => $ticket->remote_ticket_id ?? $ticket->ticket_number,
+                'status'              => $ticket->status,
+                'remark'              => $remark,
+                'technician_name'     => $technician->name,
+                'updated_by_name'     => $user->name,
+                'updated_by_role'     => $user->role,
+            ], $ticket->id);
         }
 
         SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'technician_assigned', $remark, $user);
@@ -281,15 +286,17 @@ class TicketWebController extends Controller
 
         if ($ticket->billingInstance) {
             DispatchBillingWebhookJob::dispatch($ticket->billingInstance, [
-                'event'            => 'status_updated',
-                'ticket_number'    => $ticket->ticket_number,
-                'remote_ticket_id' => $ticket->remote_ticket_id ?? $ticket->ticket_number,
-                'status'           => $statusEnum->value,
-                'remark'           => $validated['remark'],
-                'technician_name'  => $user->name,
-                'updated_by_name'  => $user->name,
-                'updated_by_role'  => $user->role,
-            ] + $coordinates);
+                'event'               => 'status_updated',
+                'no_services'         => $ticket->no_services,
+                'problem_description' => $ticket->problem_description,
+                'ticket_number'       => $ticket->ticket_number,
+                'remote_ticket_id'    => $ticket->remote_ticket_id ?? $ticket->ticket_number,
+                'status'              => $statusEnum->value,
+                'remark'              => $validated['remark'],
+                'technician_name'     => $user->name,
+                'updated_by_name'     => $user->name,
+                'updated_by_role'     => $user->role,
+            ] + $coordinates, $ticket->id);
         }
 
         SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'status_updated', $validated['remark'], $user);

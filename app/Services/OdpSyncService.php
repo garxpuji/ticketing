@@ -184,7 +184,7 @@ class OdpSyncService
                 $photoPath = $surveyedPhotos[$normalizedCode];
             }
 
-            $totalPorts = !empty($row->total_port) ? (int)$row->total_port : 16;
+            $totalPorts = !empty($row->total_port) ? (int)$row->total_port : ($existing?->total_ports ?? 16);
             if ($totalPorts < 1) $totalPorts = 16;
 
             $notesParts = [];
@@ -270,9 +270,12 @@ class OdpSyncService
 
                         $existingOdp = Odp::where('code_odp', $normalizedCode)->first();
 
-                        // Coordinates: Only update if remote provides valid non-empty GPS; otherwise strictly preserve existing
-                        $finalLat = (!empty($lat) && $lat !== '0') ? $lat : ($existingOdp?->latitude ?? null);
-                        $finalLng = (!empty($lng) && $lng !== '0') ? $lng : ($existingOdp?->longitude ?? null);
+                        // Central is the ODP master: billing only fills in coordinates that are still missing.
+                        $useRemoteGps = (float) $existingOdp?->latitude == 0
+                            && is_numeric($odpItem['latitude'] ?? null) && (float) $odpItem['latitude'] != 0
+                            && is_numeric($odpItem['longitude'] ?? null) && (float) $odpItem['longitude'] != 0;
+                        $finalLat = $useRemoteGps ? (string) $odpItem['latitude'] : $existingOdp?->latitude;
+                        $finalLng = $useRemoteGps ? (string) $odpItem['longitude'] : $existingOdp?->longitude;
 
                         // Photo: Keep existing survey photo if remote has none
                         $photo = !empty($odpItem['photo']) && $odpItem['photo'] !== '-' ? trim($odpItem['photo']) : null;
@@ -294,7 +297,8 @@ class OdpSyncService
                                 'name'        => $odpItem['name'] ?? ($existingOdp?->name ?? ('ODP ' . $clean)),
                                 'latitude'    => $finalLat,
                                 'longitude'   => $finalLng,
-                                'total_ports' => max(16, $totalPorts),
+                                // Billing often sends a too small default, so it can raise but never lower a known capacity.
+                                'total_ports' => $totalPorts > 16 ? $totalPorts : ($existingOdp?->total_ports ?? 16),
                                 'photo_path'  => $finalPhoto,
                                 'address'     => $odpItem['address'] ?? ($existingOdp?->address ?? null),
                                 'notes'       => $finalNotes,

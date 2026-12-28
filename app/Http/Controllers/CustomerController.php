@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+use App\Enums\UserRole;
 use App\Models\Customer;
 use App\Models\BillingInstance;
 use App\Models\Ticket;
@@ -295,6 +296,8 @@ class CustomerController extends Controller
 
     public function syncBilling(Request $request)
     {
+        abort_if(Auth::user()->role === UserRole::Technician->value, 403, 'Akses ditolak. Teknisi tidak dapat menjalankan sinkronisasi billing.');
+
         $tenantCode = $request->input('tenant_code');
 
         if ($tenantCode === 'all') {
@@ -303,7 +306,10 @@ class CustomerController extends Controller
         }
 
         $tenantCode = $tenantCode ?: 'BILL-001';
-        $instance = BillingInstance::where('tenant_code', $tenantCode)->first();
+
+        if (!BillingInstance::where('tenant_code', $tenantCode)->where('is_active', true)->exists()) {
+            return back()->with('error', "Server billing {$tenantCode} tidak ditemukan atau tidak aktif.");
+        }
 
         \App\Jobs\SyncBillingCustomersJob::dispatch($tenantCode, false);
 

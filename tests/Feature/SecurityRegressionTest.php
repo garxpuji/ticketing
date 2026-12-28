@@ -204,7 +204,7 @@ class SecurityRegressionTest extends TestCase
     public static function centralRequests(): array
     {
         $cases = [];
-        foreach (['customers', 'odps', 'customer_network', 'send_ticket', 'callback'] as $method) {
+        foreach (['customers', 'odps', 'customer_network', 'send_ticket', 'callback', 'odp_sync', 'customer_port'] as $method) {
             $cases["{$method} tanpa key"] = [$method, 'rahasia', '', true];
             $cases["{$method} key salah"] = [$method, 'rahasia', 'salah', true];
             $cases["{$method} key belum diisi"] = [$method, '', '', true];

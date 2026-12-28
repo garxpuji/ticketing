@@ -30,7 +30,7 @@ class TicketExportController extends Controller
         $query = Ticket::with(['billingInstance', 'assignedTechnician', 'technicianGroup', 'timelines']);
         $this->ticketFilter->apply($query, $request, $user, true);
 
-        return $query->latest();
+        return $query->latest()->latest('id');
     }
 
     protected function getFilteredTickets(Request $request)
@@ -40,7 +40,7 @@ class TicketExportController extends Controller
 
     public function exportCsv(Request $request)
     {
-        $tickets = $this->getFilteredTicketsQuery($request)->cursor();
+        $tickets = $this->getFilteredTicketsQuery($request)->lazy(500);
         $filename = 'tickets_export_' . date('Ymd_His') . '.csv';
 
         $response = new StreamedResponse(function () use ($tickets) {

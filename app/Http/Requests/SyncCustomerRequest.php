@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\CustomerStatus;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SyncCustomerRequest extends FormRequest
 {
@@ -39,7 +41,7 @@ class SyncCustomerRequest extends FormRequest
                 '*.longitude' => 'nullable|string|max:50',
                 '*.package_name' => 'nullable|string|max:100',
                 '*.monthly_fee' => 'nullable|numeric',
-                '*.status' => 'nullable|in:active,isolated,inactive',
+                '*.status' => ['nullable', Rule::in([...array_column(CustomerStatus::cases(), 'value'), 'pending'])],
                 '*.port_number' => 'nullable|integer',
                 '*.no_port_odp' => 'nullable|integer',
                 '*.ip_address' => 'nullable|string|max:45',
@@ -59,7 +61,7 @@ class SyncCustomerRequest extends FormRequest
             'longitude' => 'nullable|string|max:50',
             'package_name' => 'nullable|string|max:100',
             'monthly_fee' => 'nullable|numeric',
-            'status' => 'nullable|in:active,isolated,inactive',
+            'status' => ['nullable', Rule::in([...array_column(CustomerStatus::cases(), 'value'), 'pending'])],
             'port_number' => 'nullable|integer',
             'no_port_odp' => 'nullable|integer',
             'ip_address' => 'nullable|string|max:45',

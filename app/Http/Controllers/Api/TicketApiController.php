@@ -8,10 +8,12 @@ use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tickets\StoreTicketRequest;
 use App\Jobs\SendTicketTelegramNotificationJob;
+use App\Models\BillingInstance;
 use App\Models\Ticket;
 use App\Models\TicketTimeline;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,6 +26,28 @@ class TicketApiController extends Controller
     {
         $tenant = $request->attributes->get('tenant');
         $validated = $request->validated();
+
+        if (blank($validated['remote_ticket_id'] ?? null)) {
+            return $this->createTicket($tenant, $validated);
+        }
+
+        // Billing may resend after a timeout; the lock covers two copies arriving together.
+        return Cache::lock("ticket-ingest:{$tenant->id}:" . sha1($validated['remote_ticket_id']), 10)
+            ->block(5, function () use ($tenant, $validated) {
+                $existing = Ticket::where('billing_instance_id', $tenant->id)
+                    ->where('remote_ticket_id', $validated['remote_ticket_id'])
+                    ->oldest('id')
+                    ->first();
+
+                return $existing
+                    ? $this->ticketResponse($existing, $tenant, 'Tiket sudah diterima sebelumnya', 200)
+                    : $this->createTicket($tenant, $validated);
+            });
+    }
+
+    /** @param array<string, mixed> $validated */
+    private function createTicket(BillingInstance $tenant, array $validated): JsonResponse
+    {
         $ticketNumber = 'TKT-' . date('Ymd') . '-' . strtoupper(Str::random(5));
 
         $ticket = DB::transaction(function () use ($validated, $ticketNumber, $tenant) {
@@ -58,16 +82,21 @@ class TicketApiController extends Controller
         // Dispatch Telegram Notification secara asinkron setelah response
         SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'ticket_created', $ticket->problem_description, null);
 
+        return $this->ticketResponse($ticket, $tenant, 'Tiket berhasil diterima di Central System', 201);
+    }
+
+    private function ticketResponse(Ticket $ticket, BillingInstance $tenant, string $message, int $status): JsonResponse
+    {
         return response()->json([
             'success' => true,
-            'message' => 'Tiket berhasil diterima di Central System',
+            'message' => $message,
             'data'    => [
                 'ticket_id'     => $ticket->id,
                 'ticket_number' => $ticket->ticket_number,
                 'status'        => $ticket->status,
                 'tenant_code'   => $tenant->tenant_code,
             ],
-        ], 201);
+        ], $status);
     }
 
     /**

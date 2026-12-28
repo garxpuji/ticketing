@@ -251,10 +251,8 @@ class OdpController extends Controller
             'notes'           => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $rawCode = trim($validated['code_odp']);
-        $clean = strtoupper(trim((string)preg_replace('/^ODP-/i', '', $rawCode)));
-        $clean = strtoupper(trim((string)preg_replace('/-C[0-9]+$/i', '', $clean)));
-        $normalizedCode = 'ODP-' . $clean;
+        $normalizedCode = Odp::normalizeCode($validated['code_odp']);
+        $clean = substr($normalizedCode, 4);
 
         $exists = Odp::where('code_odp', $normalizedCode)->exists();
         if ($exists) {
@@ -280,7 +278,7 @@ class OdpController extends Controller
             'created_by'      => $user->id,
         ]);
 
-        $this->broadcastOdpToBillingInstances($odp);
+        BroadcastOdpToBillingInstancesJob::dispatch($odp);
         Cache::forget('odp_customer_billing_nodes_map');
 
         if ($request->wantsJson()) {
@@ -369,6 +367,17 @@ class OdpController extends Controller
             'notes'           => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $oldCode = $odp->code_odp;
+        $newCode = trim($validated['code_odp']) === $oldCode ? $oldCode : Odp::normalizeCode($validated['code_odp']);
+
+        if (Odp::where('code_odp', $newCode)->whereKeyNot($odp->id)->exists()) {
+            $message = 'Kode ODP [' . $newCode . '] sudah dipakai ODP lain.';
+
+            return $request->wantsJson()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : back()->withInput()->with('error', $message);
+        }
+
         $photoPath = $odp->photo_path;
 
         if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
@@ -376,7 +385,7 @@ class OdpController extends Controller
                 Storage::disk('public')->delete($odp->photo_path);
             }
 
-            $photoPath = $this->storePhoto($request->file('photo'), $validated['code_odp']);
+            $photoPath = $this->storePhoto($request->file('photo'), $newCode);
         }
 
         $updateData = [
@@ -389,12 +398,20 @@ class OdpController extends Controller
             'photo_path'      => $photoPath,
             'address'         => $validated['address'] ?? null,
             'notes'           => $validated['notes'] ?? null,
-            'code_odp'        => trim($validated['code_odp']),
+            'code_odp'        => $newCode,
         ];
 
-        $odp->update($updateData);
+        DB::transaction(function () use ($odp, $updateData, $oldCode, $newCode) {
+            $odp->update($updateData);
 
-        $this->broadcastOdpToBillingInstances($odp);
+            if ($newCode !== $oldCode) {
+                // The broadcast renames the ODP in billing. The marker keeps the new code here until the
+                // next sync confirms it; pushing now could create the new code before the rename arrives.
+                Customer::where('odp_name', $oldCode)->update(['odp_name' => $newCode, 'port_changed_at' => now()]);
+            }
+        });
+
+        BroadcastOdpToBillingInstancesJob::dispatch($odp, $newCode !== $oldCode ? $oldCode : null);
         Cache::forget('odp_customer_billing_nodes_map');
 
         if ($request->wantsJson()) {
@@ -553,34 +570,13 @@ class OdpController extends Controller
                 ->where('id', '!=', $customer->id)
                 ->first();
 
-            if ($previousCustomer) {
-                $previousCustomer->update([
-                    'port_number' => null
-                ]);
-                $this->syncCustomerToBillingNode($odp, $previousCustomer, null);
-            }
+            $previousCustomer?->movePort($odp->code_odp, null);
 
-            $customer->update([
-                'odp_name'    => $odp->code_odp,
-                'port_number' => $portNumber,
-            ]);
+            $previousOdp = $customer->odp_name !== $odp->code_odp ? $customer->odp : null;
+            $customer->movePort($odp->code_odp, $portNumber);
 
-            $this->syncCustomerToBillingNode($odp, $customer, $portNumber);
-
-            $usedCount = Customer::where('odp_name', $odp->code_odp)
-                ->whereNotNull('port_number')
-                ->pluck('port_number')
-                ->unique()
-                ->count();
-
-            $newStatus = ($usedCount >= $odp->total_ports && $odp->status === 'active') ? 'full' : ($odp->status === 'full' && $usedCount < $odp->total_ports ? 'active' : $odp->status);
-
-            $odp->update([
-                'used_ports' => $usedCount,
-                'status'     => $newStatus,
-            ]);
-
-            $odp->refresh();
+            $previousOdp?->refreshPortUsage();
+            $odp->refreshPortUsage();
             $matrix = $odp->getPortMatrix();
             Cache::forget('odp_customer_billing_nodes_map');
 
@@ -590,7 +586,7 @@ class OdpController extends Controller
                 'ports'   => $matrix['ports'],
                 'odp'     => [
                     'id'         => $odp->id,
-                    'used_ports' => $usedCount,
+                    'used_ports' => $odp->used_ports,
                     'status'     => $odp->status,
                 ],
             ]);
@@ -628,27 +624,8 @@ class OdpController extends Controller
             $customerName = $customer->name;
             $oldPort = $customer->port_number;
 
-            $customer->update([
-                'odp_name'    => null,
-                'port_number' => null,
-            ]);
-
-            $this->syncCustomerToBillingNode($odp, $customer, null);
-
-            $usedCount = Customer::where('odp_name', $odp->code_odp)
-                ->whereNotNull('port_number')
-                ->pluck('port_number')
-                ->unique()
-                ->count();
-
-            $newStatus = ($odp->status === 'full' && $usedCount < $odp->total_ports) ? 'active' : $odp->status;
-
-            $odp->update([
-                'used_ports' => $usedCount,
-                'status'     => $newStatus,
-            ]);
-
-            $odp->refresh();
+            $customer->movePort(null, null);
+            $odp->refreshPortUsage();
             $matrix = $odp->getPortMatrix();
             Cache::forget('odp_customer_billing_nodes_map');
 
@@ -658,7 +635,7 @@ class OdpController extends Controller
                 'ports'   => $matrix['ports'],
                 'odp'     => [
                     'id'         => $odp->id,
-                    'used_ports' => $usedCount,
+                    'used_ports' => $odp->used_ports,
                     'status'     => $odp->status,
                 ],
             ]);
@@ -682,50 +659,5 @@ class OdpController extends Controller
         $fileName = Str::slug($codeOdp, '_') . '_' . time() . '_' . Str::random(12) . '.' . $extension;
 
         return $file->storeAs('odps', $fileName, 'public');
-    }
-
-    protected function syncCustomerToBillingNode(Odp $odp, Customer $customer, ?int $portNumber): void
-    {
-        if (empty($customer->remote_customer_id)) {
-            return;
-        }
-
-        $billing = $customer->billingNode ?: ($customer->billing_node_id ? BillingInstance::find($customer->billing_node_id) : null);
-        if (!$billing) {
-            return;
-        }
-
-        try {
-            $conn = $billing->getDatabaseConnection() ?: ($billing->tenant_code === 'BILL-001' ? DB::connection('billing_ci3') : null);
-            if ($conn) {
-                $remoteOdpId = null;
-                if ($portNumber !== null) {
-                    $cleanCode = preg_replace('/^ODP-/', '', $odp->code_odp);
-                    $remoteOdp = $conn->table('m_odp')
-                        ->where('code_odp', $odp->code_odp)
-                        ->orWhere('code_odp', $cleanCode)
-                        ->orWhere('code_odp', 'like', "{$cleanCode}-%")
-                        ->orWhere('id_odp', $odp->id)
-                        ->first();
-                    $remoteOdpId = $remoteOdp?->id_odp;
-                }
-
-                $conn->table('customer')
-                    ->where('customer_id', $customer->remote_customer_id)
-                    ->update([
-                        'id_odp'      => $remoteOdpId,
-                        'no_port_odp' => $portNumber,
-                    ]);
-
-                \Illuminate\Support\Facades\Log::info("Synced customer {$customer->no_services} to billing DB [{$billing->tenant_code}]: ODP ID={$remoteOdpId}, Port={$portNumber}");
-            }
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("Failed to sync customer {$customer->no_services} to billing DB: " . $e->getMessage());
-        }
-    }
-
-    protected function broadcastOdpToBillingInstances(Odp $odp): void
-    {
-        BroadcastOdpToBillingInstancesJob::dispatch($odp);
     }
 }

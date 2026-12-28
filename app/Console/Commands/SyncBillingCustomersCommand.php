@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use App\Jobs\PushCustomerPortJob;
 use App\Models\BillingInstance;
 use App\Models\Customer;
 use App\Models\Odp;
@@ -45,6 +46,10 @@ class SyncBillingCustomersCommand extends Command
             $this->info("  Billing Instance: [{$tenant->tenant_code}] {$tenant->name}");
             $this->info("  Domain URL: {$tenant->domain_url}");
             $this->info("══════════════════════════════════════════════════");
+
+            // Resend port changes that billing has not accepted yet.
+            Customer::where('billing_node_id', $tenant->id)->whereNotNull('port_changed_at')->pluck('id')
+                ->each(fn (int $id) => PushCustomerPortJob::dispatch($id));
 
             $syncedCount = $this->syncViaRestApi($tenant);
 
@@ -369,6 +374,7 @@ class SyncBillingCustomersCommand extends Command
 
                     $updated = Customer::where('billing_node_id', $tenant->id)
                         ->where('remote_customer_id', (int) $row->customer_id)
+                        ->whereNull('port_changed_at')
                         ->update($updateData);
 
                     if ($updated) {
