@@ -284,6 +284,8 @@ class Central extends CI_Controller
             }
         }
 
+        $owners = $this->session_owners();
+
         // 3. Normalisasi status, pppoe_user, dan sematkan IP address aktual
         foreach ($customers as &$cust) {
             $raw_status  = strtolower(trim($cust['status'] ?? ''));
@@ -322,22 +324,25 @@ class Central extends CI_Controller
                     ?? ($mikrotikIps['global'][strtolower($uMikrotik)] ?? null));
 
                 if (empty($resolvedIp)) {
-                    $cleanU = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $uMikrotik));
-                    if (!empty($cleanU)) {
+                    $cleanU = $this->session_key($uMikrotik);
+                    if ($cleanU !== '' && !$this->owned_by_other($owners['username'], $cleanU, $cId)) {
                         $resolvedIp = $mikrotikIps['clean'][$cleanU] ?? null;
                     }
                 }
             }
 
+            // Step B dan C hanya menebak dari nama sesi, jadi sesi milik pelanggan lain tidak boleh ikut terpakai.
             // Step B: Cari berdasarkan no_services di antrean queue (contoh nama queue: 220627140790_rikisetiawan)
-            if (empty($resolvedIp) && !empty($noServices)) {
+            if (empty($resolvedIp) && !empty($noServices) && !$this->owned_by_other($owners['number'], $noServices, $cId)) {
                 $resolvedIp = $mikrotikIps['by_no_services'][$noServices] ?? null;
             }
 
             // Step C: Cari berdasarkan nama pelanggan (clean)
             if (empty($resolvedIp) && !empty($cName)) {
-                $cleanName = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $cName));
-                if (!empty($cleanName)) {
+                $cleanName = $this->session_key($cName);
+                if ($cleanName !== ''
+                    && !$this->owned_by_other($owners['username'], $cleanName, $cId)
+                    && !$this->owned_by_other($owners['name'], $cleanName, $cId)) {
                     $resolvedIp = $mikrotikIps['clean'][$cleanName] ?? null;
                 }
             }
@@ -505,22 +510,7 @@ class Central extends CI_Controller
                         if (empty($queue) || empty($queue[0]['target'])) {
                             $allQueues = @$api->comm('/queue/simple/print', ['.proplist' => 'name,target,disabled,bytes']);
                             if (is_array($allQueues)) {
-                                $cleanU = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $userMikrotik));
-                                $cleanN = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $customer['name'] ?? ''));
-                                $ns     = trim($customer['no_services']);
-
-                                foreach ($allQueues as $qItem) {
-                                    $qName = trim($qItem['name'] ?? '');
-                                    $cleanQ = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $qName));
-                                    
-                                    if (strcasecmp($qName, $userMikrotik) === 0 
-                                        || ($cleanU && $cleanQ === $cleanU)
-                                        || ($cleanN && $cleanQ === $cleanN)
-                                        || ($ns && strpos($qName, $ns) !== false)) {
-                                        $queue = [$qItem];
-                                        break;
-                                    }
-                                }
+                                $queue = $this->find_customer_queue($allQueues, $customer);
                             }
                         }
 
@@ -554,6 +544,73 @@ class Central extends CI_Controller
                 'status' => true,
                 'data'   => $networkInfo
             ]));
+    }
+
+    /** Bentuk nama sesi untuk dibandingkan: antrean dinamis "<pppoe-budi.1>" menjadi "budi1". */
+    private function session_key($name)
+    {
+        $name = preg_replace('/^<[a-z0-9]+-(.*)>$/i', '$1', trim((string) $name));
+
+        return strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $name));
+    }
+
+    /**
+     * Pemilik setiap username MikroTik, nomor di dalam username, dan nama pelanggan.
+     *
+     * @return array ['username' => [kunci => [customer_id => true]], 'number' => [...], 'name' => [...]]
+     */
+    private function session_owners()
+    {
+        $owners = ['username' => [], 'number' => [], 'name' => []];
+        $rows = $this->db->select('customer_id, name, user_mikrotik')->from('customer')->get()->result_array();
+
+        foreach ($rows as $row) {
+            $id = (int) $row['customer_id'];
+            $owners['username'][$this->session_key($row['user_mikrotik'])][$id] = true;
+            $owners['name'][$this->session_key($row['name'])][$id] = true;
+            if (preg_match('/([0-9]{4,15})/', (string) $row['user_mikrotik'], $match)) {
+                $owners['number'][$match[1]][$id] = true;
+            }
+        }
+
+        return $owners;
+    }
+
+    private function owned_by_other(array $owners, $key, $customer_id)
+    {
+        return !empty(array_diff_key($owners[$key] ?? [], [(int) $customer_id => true]));
+    }
+
+    /** Antrean yang namanya sama dengan username pelanggan didahulukan; tebakan lain tidak boleh milik pelanggan lain. */
+    private function find_customer_queue(array $queues, array $customer)
+    {
+        $id       = (int) $customer['customer_id'];
+        $username = $this->session_key($customer['user_mikrotik'] ?? '');
+        $name     = $this->session_key($customer['name'] ?? '');
+        $number   = trim((string) $customer['no_services']);
+        $owners   = $this->session_owners();
+        $guess    = [];
+
+        foreach ($queues as $queue) {
+            $raw = (string) ($queue['name'] ?? '');
+            $key = $this->session_key($raw);
+
+            if ($key === '' || $this->owned_by_other($owners['username'], $key, $id)) {
+                continue;
+            }
+            if ($key === $username) {
+                return [$queue];
+            }
+
+            // "00124" tidak boleh cocok dengan "001243".
+            $same_number = $number !== '' && preg_match('/(?<![0-9])' . preg_quote($number, '/') . '(?![0-9])/', $raw);
+            $same_name   = $key === $name && !$this->owned_by_other($owners['name'], $key, $id);
+            if (!$guess && ($same_number || $same_name)) {
+                $guess = [$queue];
+            }
+        }
+
+        return $guess;
     }
 
     /**
@@ -739,8 +796,16 @@ class Central extends CI_Controller
      *       'created_by_name'     => 'CS Billing',
      *       'created_by_role'     => 'Operator'
      *   ]);
+     *
+     * Tiket diterima hanya jika $res['success'] bernilai true.
      */
     public function kirim_tiket(array $ticket_data)
+    {
+        return $this->post_ticket($ticket_data)['body'];
+    }
+
+    /** @return array ['code' => status HTTP, 'body' => jawaban Central] */
+    private function post_ticket(array $ticket_data)
     {
         $ch = curl_init($this->central_url . '/tickets');
         curl_setopt_array($ch, [
@@ -757,11 +822,23 @@ class Central extends CI_Controller
             CURLOPT_SSL_VERIFYHOST => 2,
         ]);
 
-        $response = curl_exec($ch);
-        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $response  = curl_exec($ch);
+        $http_code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error     = curl_error($ch);
         curl_close($ch);
 
-        return json_decode($response, true);
+        $body = json_decode((string) $response, true);
+
+        if (!is_array($body)) {
+            log_message('error', 'Tiket gagal dikirim ke Central: ' . ($error ?: 'HTTP ' . $http_code));
+
+            return ['code' => 502, 'body' => [
+                'success' => false,
+                'message' => 'Central Ticket System tidak bisa dihubungi. Tiket belum terkirim, silakan coba lagi.',
+            ]];
+        }
+
+        return ['code' => $http_code, 'body' => $body];
     }
 
     /**
@@ -786,11 +863,9 @@ class Central extends CI_Controller
             return;
         }
 
-        $result = $this->kirim_tiket($payload);
+        $result = $this->post_ticket($payload);
 
-        $this->output
-            ->set_content_type('application/json')
-            ->set_output(json_encode($result));
+        $this->respond($result['code'], $result['body']);
     }
 
     /**

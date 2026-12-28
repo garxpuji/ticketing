@@ -11,6 +11,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 class TelegramService
@@ -251,9 +252,10 @@ class TelegramService
         $escName     = htmlspecialchars($ticket->customer_name, ENT_QUOTES, 'UTF-8');
         $escServices = htmlspecialchars($ticket->no_services ?? '-', ENT_QUOTES, 'UTF-8');
         $escPhone    = htmlspecialchars($ticket->customer_phone ?? '-', ENT_QUOTES, 'UTF-8');
-        $escAddress  = htmlspecialchars($ticket->customer_address ?? '-', ENT_QUOTES, 'UTF-8');
+        // Telegram refuses messages over 4096 characters, so long texts are shortened.
+        $escAddress  = htmlspecialchars(Str::limit($ticket->customer_address ?? '-', 300), ENT_QUOTES, 'UTF-8');
         $escCategory = htmlspecialchars($ticket->category_name ?? 'Gangguan Umum', ENT_QUOTES, 'UTF-8');
-        $escProblem  = htmlspecialchars($ticket->problem_description ?? '-', ENT_QUOTES, 'UTF-8');
+        $escProblem  = htmlspecialchars(Str::limit($ticket->problem_description ?? '-', 1000), ENT_QUOTES, 'UTF-8');
 
         $techName  = $ticket->assignedTechnician?->name;
         $escTech   = $techName ? htmlspecialchars($techName, ENT_QUOTES, 'UTF-8') : '<i>Belum ditugaskan</i>';
@@ -287,7 +289,7 @@ class TelegramService
         }
 
         if (!empty($remark)) {
-            $escRemark = htmlspecialchars($remark, ENT_QUOTES, 'UTF-8');
+            $escRemark = htmlspecialchars(Str::limit($remark, 700), ENT_QUOTES, 'UTF-8');
             $lines[] = "📝 <b>Catatan / Tindakan:</b>\n<i>{$escRemark}</i>";
         }
 

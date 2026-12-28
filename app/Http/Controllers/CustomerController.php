@@ -72,6 +72,7 @@ class CustomerController extends Controller
             return Customer::whereNotNull('odp_name')->where('odp_name', '!=', '')->distinct()->pluck('odp_name')->all();
         });
         $tenants = $billingInstances;
+        $syncFailures = $user->role === UserRole::Technician->value ? collect() : BillingInstance::syncFailures($billingInstances);
 
         return view('customers.index', compact(
             'user',
@@ -83,6 +84,7 @@ class CustomerController extends Controller
             'inactiveCustomers',
             'freeCustomers',
             'tenants',
+            'syncFailures',
             'odpList'
         ));
     }
@@ -120,14 +122,14 @@ class CustomerController extends Controller
             return [
                 'no_services'         => $cust->no_services,
                 'customer_name'       => $cust->name,
-                'customer_phone'      => $cust->phone ?? '-',
+                'customer_phone'      => $cust->phone,
                 'customer_address'    => trim($cust->address ?? ''),
                 'billing_instance_id' => $cust->billing_node_id,
                 'billing_tenant'      => $cust->billingNode->tenant_code ?? null,
                 'billing_name'        => $cust->billingNode->name ?? null,
                 'status'              => ucfirst($cust->status ?? 'Active'),
                 'package_name'        => $cust->package_name ?? 'Regular',
-                'odp_name'            => $cust->odp_name ?? '-',
+                'odp_name'            => $cust->odp_name,
                 'latitude'            => $cust->latitude,
                 'longitude'           => $cust->longitude,
             ];

@@ -197,10 +197,12 @@
                     @if($user->technicianGroup)
                     <span class="px-2 py-0.5 rounded-md gn-surface-alt font-medium">{{ $user->technicianGroup->name }}</span>
                     @endif
-                    @if($user->phone)
-                    <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $user->phone) }}" target="_blank" rel="noopener noreferrer" class="font-mono underline" style="color: var(--gn-navy-ink);">
+                    @if($whatsapp = \App\Support\PhoneNumber::whatsapp($user->phone))
+                    <a href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener noreferrer" class="font-mono underline" style="color: var(--gn-navy-ink);">
                         {{ $user->phone }}
                     </a>
+                    @elseif($user->phone)
+                    <span class="font-mono">{{ $user->phone }}</span>
                     @endif
                 </div>
 

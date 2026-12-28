@@ -18,6 +18,8 @@ class SyncBillingCustomersCommand extends Command
 {
     protected $signature = 'sync:billing-customers {tenant_code? : Tenant code (e.g. BILL-001)} {--all : Sync all active billing instances} {--fresh : Delete existing customers before syncing, except those with a location or port set in Central}';
 
+    private ?string $failure = null;
+
     protected $description = 'Sinkronisasi data pelanggan dari server billing CodeIgniter 3 via RESTful API ke Central Ticket System';
 
     public function handle()
@@ -41,6 +43,7 @@ class SyncBillingCustomersCommand extends Command
         }
 
         $totalSynced = 0;
+        $failed = [];
 
         foreach ($tenants as $tenant) {
             $this->info("");
@@ -49,25 +52,20 @@ class SyncBillingCustomersCommand extends Command
             $this->info("  Domain URL: {$tenant->domain_url}");
             $this->info("══════════════════════════════════════════════════");
 
-            $portsBefore = $this->portSnapshot($tenant);
+            $this->failure = null;
 
-            // Resend port changes that billing has not accepted yet.
-            Customer::where('billing_node_id', $tenant->id)->whereNotNull('port_changed_at')->pluck('id')
-                ->each(fn (int $id) => PushCustomerPortJob::dispatch($id));
-
-            $syncedCount = $this->syncViaRestApi($tenant, $portsBefore);
-
-            if ($syncedCount === 0 && !empty($tenant->db_database)) {
-                $this->warn("  ⚠ REST API tidak merespon, mencoba fallback direct database...");
-                $syncedCount = $this->syncFromDirectDatabase($tenant, $portsBefore);
+            try {
+                $totalSynced += $this->syncTenant($tenant);
+            } catch (\Throwable $e) {
+                report($e);
+                $this->failure = 'Data dari billing gagal disimpan. Rinciannya ada di log aplikasi.';
             }
 
-            $this->enrichPortsFromDirectDatabase($tenant);
-            app(\App\Services\OdpSyncService::class)->syncTenant($tenant);
-            $this->autoDiscoverMissingOdps($tenant);
-            $this->recalculateOdpCapacity($tenant);
-
-            $totalSynced += $syncedCount;
+            $tenant->recordSync($this->failure);
+            if ($this->failure) {
+                $failed[] = $tenant->tenant_code;
+                $this->error("  ✗ [{$tenant->tenant_code}] {$this->failure}");
+            }
         }
 
         $this->newLine();
@@ -75,49 +73,67 @@ class SyncBillingCustomersCommand extends Command
         $this->info("  SINKRONISASI SELESAI: Total {$totalSynced} pelanggan tersinkronkan");
         $this->info("═══════════════════════════════════════════════════════");
 
-        return 0;
+        if ($failed) {
+            $this->error('  Gagal: ' . implode(', ', $failed));
+            return self::FAILURE;
+        }
+
+        return self::SUCCESS;
     }
 
-    private function syncViaRestApi(BillingInstance $tenant, Collection $portsBefore): int
+    private function syncTenant(BillingInstance $tenant): int
+    {
+        $portsBefore = $this->portSnapshot($tenant);
+
+        // Resend port changes that billing has not accepted yet.
+        Customer::where('billing_node_id', $tenant->id)->whereNotNull('port_changed_at')->pluck('id')
+            ->each(fn (int $id) => PushCustomerPortJob::dispatch($id));
+
+        $synced = $this->syncViaRestApi($tenant, $portsBefore);
+
+        if (!$synced && !empty($tenant->db_database)) {
+            $this->warn("  ⚠ REST API tidak merespon, mencoba fallback direct database...");
+            $direct = $this->syncFromDirectDatabase($tenant, $portsBefore);
+            if ($direct !== null) {
+                $synced = $direct;
+                $this->failure = null;
+            }
+        }
+
+        $this->enrichPortsFromDirectDatabase($tenant);
+        app(\App\Services\OdpSyncService::class)->syncTenant($tenant);
+        $this->autoDiscoverMissingOdps($tenant);
+        $this->recalculateOdpCapacity($tenant);
+
+        return (int) $synced;
+    }
+
+    /** @return int|null null when no endpoint gave a usable answer; the reason is then in $failure */
+    private function syncViaRestApi(BillingInstance $tenant, Collection $portsBefore): ?int
     {
         if (empty($tenant->domain_url)) {
             $this->warn("  ⚠ Domain URL belum diisi untuk [{$tenant->tenant_code}].");
-            return 0;
+            $this->failure = 'Domain URL billing belum diisi.';
+            return null;
         }
 
         $domainUrl = rtrim($tenant->domain_url, '/');
         $this->info("  → Menghubungi REST API server billing [{$domainUrl}]...");
 
-        try {
-            $response = $tenant->httpClient(15)->get("{$domainUrl}/central/customers");
+        $answered = false;
+        $reason = null;
 
-            if ($response->successful()) {
-                $data = $response->json();
-                $items = $data['data'] ?? (is_array($data) && array_is_list($data) ? $data : null);
+        foreach (['/central/customers', '/api/customers'] as $path) {
+            $items = $this->fetchCustomers($tenant, $domainUrl, $path);
 
-                if (!empty($items) && is_array($items)) {
-                    $this->info("  ✓ Ditemukan " . count($items) . " pelanggan dari REST API /central/customers");
-                    return $this->ingestCustomerArray($tenant, $items, $portsBefore);
-                }
+            if ($items) {
+                $this->info("  ✓ Ditemukan " . count($items) . " pelanggan dari REST API {$path}");
+                return $this->ingestCustomerArray($tenant, $items, $portsBefore);
             }
-        } catch (\Exception $e) {
-            $this->line("  ℹ Info: /central/customers tidak merespon: " . $e->getMessage());
-        }
 
-        try {
-            $response = $tenant->httpClient(15)->get("{$domainUrl}/api/customers");
-
-            if ($response->successful()) {
-                $data = $response->json();
-                $items = $data['data'] ?? (is_array($data) && array_is_list($data) ? $data : null);
-
-                if (!empty($items) && is_array($items)) {
-                    $this->info("  ✓ Ditemukan " . count($items) . " pelanggan dari REST API /api/customers");
-                    return $this->ingestCustomerArray($tenant, $items, $portsBefore);
-                }
-            }
-        } catch (\Exception $e) {
-            $this->line("  ℹ Info: /api/customers tidak dapat dihubungi: " . $e->getMessage());
+            $answered = $answered || $items === [];
+            // The first endpoint is the current one, so its error says the most.
+            $reason ??= $this->failure;
         }
 
         try {
@@ -128,6 +144,7 @@ class SyncBillingCustomersCommand extends Command
                 $processed = $json['total_processed'] ?? $json['processed_count'] ?? 0;
                 if ($processed > 0) {
                     $this->info("  ✓ REST API Sync sukses: {$processed} pelanggan disinkronkan via /sync_central/customers");
+                    $this->failure = null;
                     return (int) $processed;
                 }
             }
@@ -135,10 +152,42 @@ class SyncBillingCustomersCommand extends Command
             $this->line("  ℹ Info: /sync_central/customers tidak dapat dihubungi: " . $e->getMessage());
         }
 
-        return 0;
+        $this->failure = $answered ? null : $reason;
+
+        return $answered ? 0 : null;
     }
 
-    private function ingestCustomerArray(BillingInstance $tenant, array $items, Collection $portsBefore): int
+    /** @return array<int, mixed>|null an empty list means billing has no customers, null means it gave no usable answer */
+    private function fetchCustomers(BillingInstance $tenant, string $domainUrl, string $path): ?array
+    {
+        try {
+            $response = $tenant->httpClient(15)->get($domainUrl . $path);
+        } catch (\Exception $e) {
+            $this->line("  ℹ Info: {$path} tidak merespon: " . $e->getMessage());
+            $this->failure = 'Server billing tidak bisa dihubungi.';
+            return null;
+        }
+
+        if (!$response->successful()) {
+            $this->line("  ℹ Info: {$path} menjawab HTTP {$response->status()}");
+            $this->failure = $response->status() === 401
+                ? 'Billing menolak API key (HTTP 401).'
+                : "Billing menjawab HTTP {$response->status()}.";
+            return null;
+        }
+
+        $data = $response->json();
+        $items = is_array($data) ? ($data['data'] ?? (array_is_list($data) ? $data : null)) : null;
+
+        if (!is_array($items)) {
+            $this->failure = 'Jawaban billing tidak berisi data pelanggan.';
+            return null;
+        }
+
+        return $items;
+    }
+
+    private function ingestCustomerArray(BillingInstance $tenant, array $items, Collection $portsBefore): ?int
     {
         $now = Carbon::now();
         $upsertData = [];
@@ -205,16 +254,18 @@ class SyncBillingCustomersCommand extends Command
         }
 
         if (empty($upsertData)) {
-            return 0;
+            $this->failure = 'Data pelanggan dari billing tidak lengkap (ID, nomor layanan, atau nama kosong).';
+            return null;
         }
 
-        $this->storeCustomers($tenant, $upsertData, $portsBefore);
+        $this->failure = null;
+        $stored = $this->storeCustomers($tenant, $upsertData, $portsBefore);
 
-        $this->info("  ✓ Berhasil menyimpan " . count($upsertData) . " pelanggan ke database Central.");
-        return count($upsertData);
+        $this->info("  ✓ Berhasil menyimpan {$stored} pelanggan ke database Central.");
+        return $stored;
     }
 
-    private function syncFromDirectDatabase(BillingInstance $tenant, Collection $portsBefore): int
+    private function syncFromDirectDatabase(BillingInstance $tenant, Collection $portsBefore): ?int
     {
         $dbName = $tenant->db_database ?: env('BILLING_CI3_DB_DATABASE', 'bill3-gyh');
 
@@ -225,7 +276,7 @@ class SyncBillingCustomersCommand extends Command
             $this->info("  ✓ Fallback: Koneksi database [{$dbName}] berhasil");
         } catch (\Exception $e) {
             $this->error("  ✗ Gagal koneksi ke database [{$dbName}]: " . $e->getMessage());
-            return 0;
+            return null;
         }
 
         $this->info("  → Mengambil data pelanggan dari tabel `customer`...");
@@ -285,8 +336,7 @@ class SyncBillingCustomersCommand extends Command
             ];
         }
 
-        $this->storeCustomers($tenant, $rows, $portsBefore);
-        $syncedCount = count($rows);
+        $syncedCount = $this->storeCustomers($tenant, $rows, $portsBefore);
 
         $this->info("  ✓ SUKSES: {$syncedCount} pelanggan tersinkronkan dari [{$tenant->tenant_code}] {$tenant->name}");
 
@@ -301,8 +351,15 @@ class SyncBillingCustomersCommand extends Command
             ->keyBy('remote_customer_id');
     }
 
-    private function storeCustomers(BillingInstance $tenant, array $rows, Collection $portsBefore): void
+    private function storeCustomers(BillingInstance $tenant, array $rows, Collection $portsBefore): int
     {
+        // Tickets are matched on this number, so a shortened one would point to the wrong customer.
+        $tooLong = array_filter($rows, fn (array $row) => mb_strlen($row['no_services']) > 50);
+        if ($tooLong) {
+            Log::warning("[{$tenant->tenant_code}] " . count($tooLong) . ' pelanggan dilewati karena nomor layanannya lebih dari 50 karakter.');
+            $rows = array_values(array_diff_key($rows, $tooLong));
+        }
+
         DB::transaction(function () use ($tenant, $rows, $portsBefore) {
             $current = Customer::where('billing_node_id', $tenant->id)->lockForUpdate()
                 ->get(['id', 'remote_customer_id', 'odp_name', 'port_number', 'ip_address', 'gps_verified_at', 'port_changed_at'])
@@ -343,6 +400,8 @@ class SyncBillingCustomersCommand extends Command
                 Customer::syncFromBilling($chunk);
             }
         });
+
+        return count($rows);
     }
 
     private function enrichPortsFromDirectDatabase(BillingInstance $tenant): void
@@ -369,9 +428,10 @@ class SyncBillingCustomersCommand extends Command
             if ($portRows->isNotEmpty()) {
                 $updatedCount = 0;
                 foreach ($portRows as $row) {
-                    $updateData = [
-                        'port_number' => (int) $row->no_port_odp,
-                    ];
+                    if (!$port = Customer::validPort($row->no_port_odp)) {
+                        continue;
+                    }
+                    $updateData = ['port_number' => $port];
                     if (filled($row->odp_code)) {
                         $updateData['odp_name'] = Odp::normalizeCode((string) $row->odp_code);
                     }

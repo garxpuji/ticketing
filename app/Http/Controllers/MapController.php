@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\BillingInstance;
 use App\Models\Customer;
 use App\Support\GpsCoordinates;
+use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ class MapController extends Controller
             if ($gps = GpsCoordinates::normalize($customer->latitude, $customer->longitude)) {
                 $customer->fill($gps);
             }
+            $customer->setAttribute('whatsapp', PhoneNumber::whatsapp($customer->phone));
         });
 
         $totalCustomers = Customer::when($billingNodeId, fn($q) => $q->where('billing_node_id', $billingNodeId))->count();

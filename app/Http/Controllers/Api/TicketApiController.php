@@ -88,7 +88,7 @@ class TicketApiController extends Controller
             return $ticket;
         });
 
-        SendTicketTelegramNotificationJob::dispatch($ticket, 'ticket_created', $ticket->problem_description, null);
+        SendTicketTelegramNotificationJob::dispatch($ticket, 'ticket_created');
 
         return $this->ticketResponse($ticket, $tenant, 'Tiket berhasil diterima di Central System', 201);
     }

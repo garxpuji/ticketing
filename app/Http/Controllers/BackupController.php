@@ -55,7 +55,7 @@ class BackupController extends Controller
 
     public function create(Request $request): RedirectResponse
     {
-        $compress = $request->boolean('gzip', true);
+        $compress = $request->boolean('gzip');
         $notify = $request->boolean('notify', false);
 
         $result = $this->backupService->createBackup($compress);

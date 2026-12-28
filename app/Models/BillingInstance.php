@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -54,6 +56,31 @@ class BillingInstance extends Model
             'ganti_dengan_shared_key_rahasia_anda',
             'ganti_shared_key_rahasia',
         ], true);
+    }
+
+    /** Remembers why the last customer sync failed, or forgets it after a successful one. */
+    public function recordSync(?string $failure): void
+    {
+        $failure === null
+            ? Cache::forget(self::syncKey($this->id))
+            : Cache::forever(self::syncKey($this->id), ['message' => $failure, 'at' => now()->toIso8601String()]);
+    }
+
+    /**
+     * @param Collection<int, self> $instances
+     * @return Collection<string, array{message: string, at: string}> keyed by tenant code
+     */
+    public static function syncFailures(Collection $instances): Collection
+    {
+        $failures = Cache::many($instances->map(fn (self $instance) => self::syncKey($instance->id))->all());
+
+        return $instances->mapWithKeys(fn (self $instance) => [$instance->tenant_code => $failures[self::syncKey($instance->id)] ?? null])
+            ->toBase()->filter();
+    }
+
+    private static function syncKey(int $id): string
+    {
+        return "billing_sync_failure_{$id}";
     }
 
     // Every outbound billing request goes through here so TLS verification stays consistent.

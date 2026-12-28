@@ -57,15 +57,17 @@ class OdpSyncService
 
         return $existing && ($existing->edited_at || !in_array($existing->name, [null, '', $default], true))
             ? $existing->name
-            : (trim((string) $fromBilling) ?: $default);
+            : (mb_substr(trim((string) $fromBilling), 0, 255) ?: $default);
     }
 
     // Billing only raises the default capacity of an ODP that nobody has edited in Central.
     private function totalPorts(?Odp $existing, int $fromBilling): int
     {
+        $fromBilling = $fromBilling >= 1 && $fromBilling <= Odp::MAX_PORTS ? $fromBilling : 16;
+
         return $existing && ($existing->edited_at || $existing->total_ports !== 16 || $fromBilling < 16)
             ? $existing->total_ports
-            : ($fromBilling > 0 ? $fromBilling : 16);
+            : $fromBilling;
     }
 
     protected function syncFromDirectDatabase(BillingInstance $tenant, Connection $conn, bool $fresh, ?callable $onProgress): int
@@ -101,6 +103,7 @@ class OdpSyncService
             $clean = strtoupper(trim((string)preg_replace('/^ODP-/i', '', $rawCode)));
             $clean = strtoupper(trim((string)preg_replace('/-C[0-9]+$/i', '', $clean)));
             $normalizedCode = 'ODP-' . $clean;
+            if (mb_strlen($normalizedCode) > 100) continue;
 
             if (!isset($grouped[$normalizedCode])) {
                 $grouped[$normalizedCode] = $row;
@@ -233,7 +236,7 @@ class OdpSyncService
                         $clean = strtoupper(trim((string)preg_replace('/-C[0-9]+$/i', '', $clean)));
                         $normalizedCode = 'ODP-' . $clean;
 
-                        if ($deletedCodes->has($normalizedCode)) continue;
+                        if ($deletedCodes->has($normalizedCode) || mb_strlen($normalizedCode) > 100) continue;
 
                         $totalPorts = !empty($odpItem['total_ports'])
                             ? (int)$odpItem['total_ports']

@@ -3,7 +3,8 @@
 /**
  * Runs one endpoint of docs/Central.php outside CodeIgniter, against a SQLite file.
  * Usage: php run-central.php <sqlite file> <method> <json body> [method arguments]
- * The MikroTik router answers without any session when ROUTER=up, and is unreachable otherwise.
+ * The MikroTik router is unreachable unless ROUTER=up. SESSIONS holds its answers as JSON: {"/ppp/active/print": [...]}.
+ * CENTRAL_URL replaces the address of the Central API, so nothing is ever sent to the real one.
  */
 error_reporting(E_ALL & ~E_DEPRECATED);
 define('BASEPATH', '/');
@@ -21,6 +22,8 @@ class Database
     private array $wheres = [];
     private array $bindings = [];
     private string $limit = '';
+    private string $columns = '*';
+    private string $source = '';
 
     public function __construct(private PDO $pdo) {}
 
@@ -45,15 +48,42 @@ class Database
         return $this;
     }
 
+    public function select($columns)
+    {
+        $this->columns = implode(', ', (array) $columns);
+        return $this;
+    }
+
+    public function from($table)
+    {
+        $this->source = $table;
+        return $this;
+    }
+
+    public function join($table, $condition, $type)
+    {
+        $this->source .= " $type JOIN $table ON $condition";
+        return $this;
+    }
+
+    public function table_exists($table)
+    {
+        $statement = $this->pdo->prepare('SELECT COUNT(*) FROM sqlite_master WHERE name = ?');
+        $statement->execute([$table]);
+        return $statement->fetchColumn() > 0;
+    }
+
     public function limit($count)
     {
         $this->limit = " LIMIT $count";
         return $this;
     }
 
-    public function get($table)
+    public function get($table = null)
     {
-        return new Rows($this->run("SELECT * FROM $table", [])->fetchAll(PDO::FETCH_ASSOC));
+        $sql = "SELECT {$this->columns} FROM " . ($table ?? $this->source);
+        [$this->columns, $this->source] = ['*', ''];
+        return new Rows($this->run($sql, [])->fetchAll(PDO::FETCH_ASSOC));
     }
 
     public function get_where($table, $where)
@@ -88,7 +118,7 @@ class Database
 
 class Loader { public function database() {} }
 class Config { public function load() { return true; } }
-class Input { public $raw_input_stream; }
+class Input { public $raw_input_stream; public function get() { return null; } }
 class Output
 {
     public $code = 200;
@@ -122,11 +152,21 @@ class Mikweb
 {
     public $timeout;
     public function connect() { return getenv('ROUTER') === 'up'; }
-    public function comm() { return []; }
+    public function comm($command, $query = [])
+    {
+        $rows = json_decode(getenv('SESSIONS') ?: '{}', true)[$command] ?? [];
+        foreach ($query as $key => $value) {
+            if ($key[0] === '?') {
+                $rows = array_filter($rows, fn ($row) => ($row[substr($key, 1)] ?? null) === $value);
+            }
+        }
+        return array_values($rows);
+    }
     public function disconnect() {}
 }
 
 require dirname(__DIR__, 2) . '/docs/Central.php';
 $central = new Central;
+(new ReflectionProperty($central, 'central_url'))->setValue($central, getenv('CENTRAL_URL') ?: 'http://127.0.0.1:9');
 $central->$method(...array_slice($argv, 4));
 echo json_encode(['code' => $central->output->code, 'body' => json_decode($central->output->body, true)]);

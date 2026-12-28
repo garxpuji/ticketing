@@ -332,10 +332,7 @@
         <div class="md:hidden divide-y" style="border-color: var(--gn-line);">
             @forelse($unmarkedCustomers as $customer)
                 @php
-                    $phoneClean = $customer->phone ? preg_replace('/[^0-9]/', '', $customer->phone) : null;
-                    if ($phoneClean && str_starts_with($phoneClean, '0')) {
-                        $phoneClean = '62' . substr($phoneClean, 1);
-                    }
+                    $phoneClean = \App\Support\PhoneNumber::whatsapp($customer->phone);
                     $cStatus = strtolower($customer->status ?? 'active');
                 @endphp
                 <div class="p-4 space-y-2.5">
@@ -402,10 +399,7 @@
                 <tbody class="divide-y" style="border-color: var(--gn-line);">
                     @forelse($unmarkedCustomers as $index => $customer)
                         @php
-                            $phoneClean = $customer->phone ? preg_replace('/[^0-9]/', '', $customer->phone) : null;
-                            if ($phoneClean && str_starts_with($phoneClean, '0')) {
-                                $phoneClean = '62' . substr($phoneClean, 1);
-                            }
+                            $phoneClean = \App\Support\PhoneNumber::whatsapp($customer->phone);
                             $cStatus = strtolower($customer->status ?? 'active');
                         @endphp
                         <tr class="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors">
@@ -655,10 +649,7 @@ function buildPopupContent(cust) {
     const lng = parseFloat(cust.longitude);
     const { label, badge: statusBadgeClass } = customerStatus(cust.status);
 
-    let phoneClean = cust.phone ? String(cust.phone).replace(/[^0-9]/g, '') : '';
-    if (phoneClean && phoneClean.startsWith('0')) {
-        phoneClean = '62' + phoneClean.substring(1);
-    }
+    const phoneClean = cust.whatsapp;
 
     const safeNoServices = escapeHtml(cust.no_services);
     const safeName = escapeHtml(cust.name);

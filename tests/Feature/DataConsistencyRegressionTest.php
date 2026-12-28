@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Console\Commands\SyncBillingCustomersCommand;
 use App\Jobs\PushCustomerPortJob;
 use App\Jobs\SendTicketTelegramNotificationJob;
+use App\Jobs\SyncBillingCustomersJob;
 use App\Models\BillingInstance;
 use App\Models\Customer;
 use App\Models\Odp;
@@ -12,9 +13,11 @@ use App\Models\TechnicianGroup;
 use App\Models\Ticket;
 use App\Models\TicketTimeline;
 use App\Models\User;
+use App\Services\DatabaseBackupService;
 use App\Services\OdpSyncService;
 use App\Services\TelegramService;
 use App\Support\GpsCoordinates;
+use App\Support\PhoneNumber;
 use App\Support\PingResult;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Database\SQLiteConnection;
@@ -850,5 +853,226 @@ class DataConsistencyRegressionTest extends TestCase
         $this->assertNull($customer->fresh()->gps_verified_at);
         $this->postJson("/customers/{$customer->id}/coordinates", ['latitude' => -6.2, 'longitude' => 107.2])->assertOk();
         $this->assertNotNull($customer->fresh()->gps_verified_at);
+    }
+
+    /** Runs an endpoint of docs/Central.php against a small billing database. */
+    private function central(string $method, array $customers, array $sessions = [], string $body = '{}', ?string $argument = null): array
+    {
+        $file = tempnam(sys_get_temp_dir(), 'ci3');
+        $pdo = new PDO("sqlite:$file", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $pdo->exec("CREATE TABLE customer (customer_id INTEGER, no_services TEXT, name TEXT, user_mikrotik TEXT, router INTEGER, mode_user TEXT, no_wa, address, latitude, longitude, user_profile, cust_amount, c_status, connection, no_port_odp, id_odp);
+            CREATE TABLE m_odp (id_odp, code_odp); CREATE TABLE router (id INTEGER, alias, ip_address, username, password, port);
+            INSERT INTO router VALUES (1, 'POS1', '10.0.0.1', 'a', 'b', 8728);");
+        $insert = $pdo->prepare("INSERT INTO customer (customer_id, no_services, name, user_mikrotik, router, mode_user) VALUES (?, ?, ?, ?, 1, 'PPPOE')");
+        array_map(fn (array $customer) => $insert->execute($customer), $customers);
+        $insert = $pdo = null;
+
+        try {
+            $process = new Process(
+                array_values(array_filter([PHP_BINARY, base_path('tests/Fixtures/run-central.php'), $file, $method, $body, $argument], fn ($part) => $part !== null)),
+                null, ['CENTRAL_API_KEY' => false, 'ROUTER' => 'up', 'SESSIONS' => json_encode($sessions)]
+            );
+            return json_decode($process->mustRun()->getOutput(), true);
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function test_offline_customer_never_gets_the_queue_of_another_customer(): void
+    {
+        $customers = [[1, '00124', 'Budi', '13_01_01_00124_budi'], [2, '001243', 'Sari', '13_01_01_001243_sari'], [3, '00300', 'Andi', 'pppoe-300'], [4, '00400', 'Dewi', 'andi']];
+        $queue = fn (string $name, string $ip) => ['name' => $name, 'target' => "$ip/32", 'disabled' => 'false', 'bytes' => '1/1'];
+        $ip = fn (string $number, array ...$queues) => $this->central('customer_network', $customers, ['/queue/simple/print' => $queues], '{}', $number)['body']['data']['ip_address'];
+
+        // "00124" is part of "001243", and Andi's name is the username of Dewi.
+        $this->assertNull($ip('00124', $queue('13_01_01_001243_sari', '10.9.9.9')));
+        $this->assertNull($ip('00300', $queue('andi', '10.9.9.8')));
+        $this->assertSame('10.0.0.7', $ip('00124', $queue('statis 00124', '10.0.0.6'), $queue('13-01-01-00124-BUDI', '10.0.0.7')));
+        $this->assertSame('10.0.0.6', $ip('00124', $queue('statis 00124', '10.0.0.6')));
+        $this->assertSame('10.0.0.5', $ip('001243', $queue('<pppoe-13_01_01_001243_sari>', '10.0.0.5')));
+    }
+
+    public function test_customer_sync_never_borrows_the_ip_of_a_namesake(): void
+    {
+        $customers = [
+            [1, '00100', 'Andi', 'pppoe-100'], [2, '00200', 'Dewi', 'andi'], [3, '2024', 'Rina', 'rina'], [4, '00500', 'Tono', 'budi2024'],
+            [5, '00600', 'Joko', 'joko-1'], [6, '00700', 'Joko', 'joko-2'], [7, '00800', 'Wati', 'wati-lama'], [8, '220627140790', 'Riki', ''],
+        ];
+        $sessions = ['/ppp/active/print' => [
+            ['name' => 'andi', 'address' => '10.0.0.2'], ['name' => 'budi2024', 'address' => '10.0.0.4'], ['name' => 'joko', 'address' => '10.0.0.6'],
+            ['name' => 'Wati', 'address' => '10.0.0.8'], ['name' => '220627140790_riki', 'address' => '10.0.0.9'],
+        ]];
+
+        $ips = array_column($this->central('customers', $customers, $sessions)['body']['data'], 'ip_address', 'customer_id');
+
+        $this->assertSame([1 => null, 2 => '10.0.0.2', 3 => null, 4 => '10.0.0.4', 5 => null, 6 => null, 7 => '10.0.0.8', 8 => '10.0.0.9'], $ips);
+    }
+
+    public function test_billing_reports_a_ticket_that_central_did_not_receive(): void
+    {
+        $answer = $this->central('send_ticket', [], [], '{"no_services": "101"}');
+
+        $this->assertSame(502, $answer['code']);
+        $this->assertFalse($answer['body']['success']);
+        $this->assertStringContainsString('belum terkirim', $answer['body']['message']);
+    }
+
+    public function test_one_bad_row_does_not_block_the_sync_of_a_billing(): void
+    {
+        $row = fn (int $id, array $extra = []) => $extra + ['customer_id' => $id, 'no_services' => "10$id", 'name' => "P$id", 'odp_name' => 'A1', 'no_port_odp' => $id];
+        Http::fake([
+            '*/central/customers' => Http::response(['data' => [
+                $row(1, ['phone' => '0812345678901 / 0898765432101 (istri)', 'name' => str_repeat('n', 300), 'pppoe_user' => str_repeat('u', 200), 'package_name' => str_repeat('p', 120), 'monthly_fee' => '99999999999']),
+                $row(2, ['no_port_odp' => 99999]), $row(3, ['no_services' => str_repeat('9', 60)]), $row(4),
+            ]]),
+            '*/central/odps' => Http::response(['data' => [['code' => 'A1', 'total_ports' => 99999], ['code' => str_repeat('Z', 120), 'total_ports' => 16]]]),
+            '*' => Http::response([], 404),
+        ]);
+        $this->sync();
+
+        $customers = Customer::orderBy('remote_customer_id')->get()->keyBy('remote_customer_id');
+        $this->assertSame([1, 2, 4], $customers->keys()->all());
+        $this->assertSame([255, 25, 100, null, null], [
+            mb_strlen($customers[1]->name), mb_strlen($customers[1]->phone), mb_strlen($customers[1]->package_name), $customers[1]->pppoe_user, $customers[1]->monthly_fee,
+        ]);
+        $this->assertSame([null, 4], [$customers[2]->port_number, $customers[4]->port_number]);
+        $this->assertSame(['ODP-A1' => 16], Odp::pluck('total_ports', 'code_odp')->all());
+    }
+
+    public function test_failed_customer_sync_is_reported_until_it_succeeds(): void
+    {
+        $down = $this->billing('BILL-B');
+        $this->customer(1);
+        Http::fake([
+            'bill-a.example.test/central/customers' => Http::sequence()->push(['status' => false], 401)->push(['data' => []]),
+            'bill-b.example.test/central/customers' => Http::response('mati', 503),
+            '*' => Http::response([], 404),
+        ]);
+
+        $this->artisan('sync:billing-customers', ['--all' => true])->assertFailed();
+        $this->loginAs('operator');
+        $this->get('/customers')->assertOk()->assertSee('gagal untuk 2 server billing')->assertSee('Billing menolak API key (HTTP 401).')->assertSee('Billing menjawab HTTP 503.');
+
+        // A billing without customers is not a failure.
+        $this->sync();
+        $this->get('/customers')->assertSee('gagal untuk 1 server billing')->assertDontSee('HTTP 401');
+        $this->loginAs('technician');
+        $this->get('/customers')->assertOk()->assertDontSee('server billing. Data');
+
+        $this->expectException(\RuntimeException::class);
+        (new SyncBillingCustomersJob($down->tenant_code))->handle();
+    }
+
+    public function test_updating_a_billing_keeps_its_key_and_database(): void
+    {
+        Http::fake(['*' => Http::response([], 500)]);
+        $this->billing->update(['db_database' => 'bill_a', 'db_host' => '10.0.0.5', 'db_port' => '3307', 'db_username' => 'u', 'db_password' => 'p', 'is_active' => false]);
+        $before = $this->billing->fresh();
+
+        $this->artisan('billing:add', ['tenant_code' => 'BILL-A', 'name' => 'Nama Baru', 'domain_url' => $before->domain_url])
+            ->expectsConfirmation('Apakah Anda ingin mengupdate data tenant ini?', 'yes')
+            ->expectsConfirmation('Billing ini memakai database [bill_a]. Ubah konfigurasinya?', 'no')
+            ->expectsConfirmation('Billing ini nonaktif. Aktifkan lagi?', 'no')
+            ->assertSuccessful();
+
+        $fields = ['api_key', 'db_database', 'db_host', 'db_port', 'db_username', 'db_password', 'callback_url', 'is_active'];
+        $after = $before->fresh();
+        $this->assertSame('Nama Baru', $after->name);
+        $this->assertSame($before->only($fields), $after->only($fields));
+
+        $this->withoutMockingConsoleOutput();
+        $this->artisan('billing:add', ['tenant_code' => 'BILL-Z', 'name' => 'Z', 'domain_url' => 'https://z.example.test', '--db-name' => 'bill_z', '--db-host' => '10.0.0.9', '--no-interaction' => true]);
+        $this->assertSame(['bill_z', '10.0.0.9', '3306', true], array_values(BillingInstance::firstWhere('tenant_code', 'BILL-Z')->only(['db_database', 'db_host', 'db_port', 'is_active'])));
+    }
+
+    public function test_bulk_register_keeps_names_and_disabled_billings(): void
+    {
+        $this->artisan('billing:bulk-register')->assertSuccessful();
+        $billing = BillingInstance::firstWhere('tenant_code', 'BILL2-GMI');
+        $billing->update(['is_active' => false, 'name' => 'GMI Pusat', 'callback_url' => 'https://lain.example.test/cb']);
+
+        $this->artisan('billing:bulk-register')->assertSuccessful();
+        $this->assertSame([false, 'GMI Pusat', 'https://lain.example.test/cb'], array_values($billing->fresh()->only(['is_active', 'name', 'callback_url'])));
+        $this->artisan('billing:bulk-register', ['--protocol' => 'http'])->assertSuccessful();
+        $this->assertSame('http://bill2-gmi.gayuh.net.id/central/callback', $billing->fresh()->callback_url);
+    }
+
+    public static function phoneNumbers(): array
+    {
+        return [
+            ['081234567890', '6281234567890'], ['81234567890', '6281234567890'], ['6281234567890', '6281234567890'], ['+62 812-3456-7890', '6281234567890'],
+            ['(+62) 0812 3456 7890', '6281234567890'], ['006281234567890', '6281234567890'], ['0812345678901 / 0898765432101', '62812345678901'],
+            ['+81 90 1234 5678', '819012345678'], ['-', null], ['', null], [null, null], ['123', null], ['081234567890 081298765432', null],
+        ];
+    }
+
+    #[DataProvider('phoneNumbers')]
+    public function test_whatsapp_numbers_are_international(?string $phone, ?string $expected): void
+    {
+        $this->assertSame($expected, PhoneNumber::whatsapp($phone));
+    }
+
+    public function test_every_page_links_to_the_right_whatsapp_number(): void
+    {
+        $this->loginAs('admin', ['phone' => '081200000001']);
+        $this->customer(1, ['phone' => '81200000002', 'latitude' => '-6.2', 'longitude' => '107.2']);
+        $this->customer(2, ['phone' => '081200000003']);
+        $ticket = $this->ticket('TKT-1', ['customer_phone' => '081200000004']);
+
+        $this->get('/users')->assertSee('https://wa.me/6281200000001"', false);
+        $this->get('/customers')->assertSee('https://wa.me/6281200000002"', false)->assertSee('https://wa.me/6281200000003"', false);
+        $map = $this->get('/maps')->assertSee('https://wa.me/6281200000003"', false);
+        $this->assertSame('6281200000002', $map->viewData('markedCustomers')->sole()->whatsapp);
+        $this->get("/tickets/{$ticket->id}")->assertSee('https://wa.me/6281200000004"', false);
+        $ticket->update(['customer_phone' => '-']);
+        $this->get("/tickets/{$ticket->id}")->assertOk()->assertDontSee('wa.me');
+    }
+
+    public function test_new_ticket_message_is_short_and_not_repeated(): void
+    {
+        config(['services.telegram.bot_token' => 'token', 'services.telegram.chat_id' => '-1']);
+        Http::fake(['*' => Http::response(['ok' => true])]);
+        $this->loginAs('operator');
+        $ticket = ['billing_instance_id' => $this->billing->id, 'no_services' => '101', 'customer_name' => 'A'];
+
+        $this->post('/tickets', $ticket + ['problem_description' => 'Lampu LOS merah'])->assertSessionHas('success');
+        $long = str_repeat('panjang & ', 600);
+        $this->post('/tickets', $ticket + ['problem_description' => $long, 'customer_address' => $long])->assertSessionHas('success');
+        $this->post('/tickets/' . Ticket::max('id') . '/status', ['status' => 'process', 'remark' => $long])->assertSessionHas('success');
+
+        $texts = Http::recorded(fn ($request) => str_contains($request->url(), 'bottoken'))->map(fn ($pair) => html_entity_decode(strip_tags($pair[0]['text'])))->values();
+        $this->assertCount(3, $texts);
+        $this->assertSame(1, substr_count($texts[0], 'Lampu LOS merah'));
+        $this->assertLessThan(4096, $texts->max(fn (string $text) => mb_strlen($text)));
+        $this->assertSame(trim($long), Ticket::latest('id')->first()->problem_description);
+    }
+
+    public function test_backup_follows_the_compression_choice(): void
+    {
+        $choices = [];
+        $this->mock(DatabaseBackupService::class)->shouldReceive('createBackup')->andReturnUsing(function (bool $compress) use (&$choices) {
+            $choices[] = $compress;
+            return ['success' => false, 'error' => 'uji'];
+        });
+        $this->loginAs('admin');
+        $this->post('/backups', ['gzip' => '1']);
+        $this->post('/backups');
+
+        $this->assertSame([true, false], $choices);
+    }
+
+    public function test_customer_search_leaves_missing_values_empty(): void
+    {
+        $this->customer(1);
+        $this->loginAs('operator');
+
+        $this->getJson('/customers/live-search?q=101')->assertJsonPath('customers.0.customer_phone', null)->assertJsonPath('customers.0.odp_name', null);
+    }
+
+    public function test_api_refuses_a_picture_that_does_not_fit(): void
+    {
+        $ticket = ['no_services' => '101', 'customer_name' => 'P', 'problem_description' => 'LOS', 'picture' => str_repeat('a', 300)];
+
+        $this->postJson('/api/v1/tickets', $ticket, ['X-API-KEY' => 'kunci-BILL-A'])->assertUnprocessable()->assertJsonValidationErrors('picture');
     }
 }

@@ -16,6 +16,8 @@ class Odp extends Model
     // Deleted codes stay behind so a billing sync does not bring them back.
     use HasFactory, SoftDeletes;
 
+    public const MAX_PORTS = 256;
+
     protected $table = 'odps';
 
     protected $fillable = [

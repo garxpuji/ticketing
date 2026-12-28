@@ -47,6 +47,19 @@
         </div>
     </div>
 
+    @if($syncFailures->isNotEmpty())
+    <details class="gn-surface p-3.5 text-xs">
+        <summary class="cursor-pointer font-semibold" style="color: var(--gn-danger-ink);">
+            Sinkronisasi terakhir gagal untuk {{ $syncFailures->count() }} server billing. Data pelanggannya mungkin sudah lama.
+        </summary>
+        <ul class="mt-2.5 space-y-1.5">
+            @foreach($syncFailures as $code => $failure)
+            <li><span class="font-mono font-semibold">{{ $code }}</span>: {{ $failure['message'] }} <span class="gn-muted tabular-nums">({{ \Illuminate\Support\Carbon::parse($failure['at'])->format('d/m/Y H:i') }})</span></li>
+            @endforeach
+        </ul>
+    </details>
+    @endif
+
     <div class="gn-customer-status grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <a href="{{ route('customers.index', request()->except(['status', 'page'])) }}"
            class="gn-surface p-4 transition-colors {{ !request()->filled('status') ? 'border-2 gn-border-navy' : '' }}">
@@ -224,10 +237,7 @@
                     @forelse($customers as $index => $customer)
                         @php
                             $billing = $customer->billingNode ?? ($billingMap[$customer->billing_instance_id] ?? null);
-                            $phoneClean = $customer->phone ? preg_replace('/[^0-9]/', '', $customer->phone) : null;
-                            if ($phoneClean && str_starts_with($phoneClean, '0')) {
-                                $phoneClean = '62' . substr($phoneClean, 1);
-                            }
+                            $phoneClean = \App\Support\PhoneNumber::whatsapp($customer->phone);
                             $custStatus = strtolower($customer->status ?? 'active');
                         @endphp
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
@@ -353,10 +363,7 @@
             @forelse($customers as $customer)
                 @php
                     $billing = $customer->billingNode ?? ($billingMap[$customer->billing_instance_id] ?? null);
-                    $phoneClean = $customer->phone ? preg_replace('/[^0-9]/', '', $customer->phone) : null;
-                    if ($phoneClean && str_starts_with($phoneClean, '0')) {
-                        $phoneClean = '62' . substr($phoneClean, 1);
-                    }
+                    $phoneClean = \App\Support\PhoneNumber::whatsapp($customer->phone);
                     $custStatus = strtolower($customer->status ?? 'active');
                 @endphp
                 <div class="p-4 space-y-3 text-xs">

@@ -17,6 +17,7 @@ class SyncBillingCustomersJob implements ShouldQueue
 
     public int $timeout = 300;
     public int $tries = 2;
+    public int $backoff = 60;
 
     public function __construct(
         public ?string $tenantCode = null,
@@ -42,7 +43,9 @@ class SyncBillingCustomersJob implements ShouldQueue
         }
 
         try {
-            Artisan::call('sync:billing-customers', $params);
+            if (Artisan::call('sync:billing-customers', $params) !== 0) {
+                throw new \RuntimeException('Sinkronisasi pelanggan [' . ($this->tenantCode ?: 'BILL-001') . '] gagal.');
+            }
             Log::info('SyncBillingCustomersJob completed successfully: ' . json_encode($params));
         } catch (\Throwable $e) {
             Log::error('SyncBillingCustomersJob failed: ' . $e->getMessage());

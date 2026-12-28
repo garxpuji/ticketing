@@ -91,7 +91,7 @@ class BulkRegisterBillingCommand extends Command
 
         $this->info("Total domain yang akan didaftarkan: " . count($this->domains));
         $this->info("Protocol default: {$protocol}://");
-        $this->info('API Key: acak dan unik per tenant; key yang sudah ada dipertahankan.');
+        $this->info('API Key: acak dan unik per tenant; key, nama, dan status billing yang sudah ada dipertahankan.');
         if ($isDryRun) {
             $this->warn("MODE DRY-RUN: Data tidak akan disimpan ke database.");
         }
@@ -122,20 +122,18 @@ class BulkRegisterBillingCommand extends Command
 
             $tableRows[] = [
                 $tenantCode,
-                $readableName,
+                $existing?->name ?? $readableName,
                 $domainUrl,
                 $isDryRun && !$existing ? '(dibuat saat disimpan)' : $apiKey,
             ];
 
             if (!$isDryRun) {
                 if ($existing) {
+                    // The name and the active state may have been changed on purpose.
                     $existing->update([
                         'tenant_code'  => $tenantCode,
-                        'name'         => $readableName,
                         'domain_url'   => $domainUrl,
-                        'callback_url' => $callbackUrl,
-                        'is_active'    => true,
-                        'api_key'      => $apiKey,
+                        'callback_url' => $existing->domain_url === $domainUrl ? $existing->callback_url : $callbackUrl,
                     ]);
                     $updatedCount++;
                 } else {

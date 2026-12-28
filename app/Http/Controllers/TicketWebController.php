@@ -144,7 +144,7 @@ class TicketWebController extends Controller
             ], $ticket->id);
         }
 
-        SendTicketTelegramNotificationJob::dispatch($ticket, 'ticket_created', $ticket->problem_description, $user);
+        SendTicketTelegramNotificationJob::dispatch($ticket, 'ticket_created', null, $user);
 
         return back()->with('success', "Tiket {$ticketNumber} berhasil dibuat dan disinkronkan ke billing.");
     }

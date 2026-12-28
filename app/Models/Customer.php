@@ -42,8 +42,7 @@ class Customer extends Model
 
     public static function syncFromBilling(array $rows): void
     {
-        $rows = array_map(fn (array $row) => (GpsCoordinates::normalize($row['latitude'] ?? null, $row['longitude'] ?? null)
-            ?? ['latitude' => null, 'longitude' => null]) + $row, $rows);
+        $rows = array_map(self::fitColumns(...), $rows);
 
         // Coordinates verified in Central and port changes not yet pushed to billing win over billing data.
         $connection = static::query()->getConnection();
@@ -65,6 +64,32 @@ class Customer extends Model
         }
 
         static::upsert($rows, ['billing_node_id', 'remote_customer_id'], $updates);
+    }
+
+    // One value that is too long or out of range would make MySQL reject the customers of the whole billing.
+    private static function fitColumns(array $row): array
+    {
+        $gps = GpsCoordinates::normalize($row['latitude'] ?? null, $row['longitude'] ?? null);
+        $cut = fn (?string $value, int $length) => $value === null ? null : mb_substr($value, 0, $length);
+        $drop = fn (?string $value, int $length) => $value !== null && mb_strlen($value) > $length ? null : $value;
+
+        return [
+            'name'         => $cut($row['name'], 255),
+            'phone'        => $cut($row['phone'] ?? null, 25),
+            'package_name' => $cut($row['package_name'] ?? null, 100),
+            'odp_name'     => $drop($row['odp_name'] ?? null, 100),
+            'pppoe_user'   => $drop($row['pppoe_user'] ?? null, 128),
+            'ip_address'   => $drop($row['ip_address'] ?? null, 45),
+            'port_number'  => self::validPort($row['port_number'] ?? null),
+            'monthly_fee'  => abs((float) ($row['monthly_fee'] ?? 0)) < 1e10 ? ($row['monthly_fee'] ?? null) : null,
+            'latitude'     => $cut($gps['latitude'] ?? null, 50),
+            'longitude'    => $cut($gps['longitude'] ?? null, 50),
+        ] + $row;
+    }
+
+    public static function validPort(mixed $port): ?int
+    {
+        return (int) $port >= 1 && (int) $port <= Odp::MAX_PORTS ? (int) $port : null;
     }
 
     // Marks the change as pending until PushCustomerPortJob delivers it to billing.

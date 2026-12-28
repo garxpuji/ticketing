@@ -40,7 +40,7 @@ class StoreTicketRequest extends FormRequest
             'category_name'       => ['nullable', 'string', 'max:100'],
             'technician_group_id' => ['nullable', 'exists:technician_groups,id'],
             'problem_description' => ['required', 'string'],
-            'picture'             => ['nullable', 'string'],
+            'picture'             => ['nullable', 'string', 'max:255'],
             'created_by_name'     => ['nullable', 'string', 'max:100'],
             'created_by_role'     => ['nullable', 'string', 'max:50'],
         ];
