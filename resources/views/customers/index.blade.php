@@ -774,11 +774,9 @@ async function executePing() {
         const response = await fetch(`/customers/${currentPingCustomerId}/ping`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
                 'Accept': 'application/json'
-            },
-            body: JSON.stringify({ ip_address: currentPingIpAddress || null })
+            }
         });
 
         const data = await response.json();

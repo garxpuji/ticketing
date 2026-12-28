@@ -314,9 +314,10 @@ class CustomerController extends Controller
      * Run safe diagnostic ping against customer IP address
      * Protected against Command Injection (CWE-78) using strict IP validation & Process arguments
      */
-    public function ping(Request $request, Customer $customer)
+    public function ping(Customer $customer)
     {
-        $rawIp = $request->filled('ip_address') ? $request->input('ip_address') : null;
+        // The target always comes from billing, never from the request.
+        $rawIp = null;
         $liveSession = null;
 
         $billing = $customer->billingNode;
@@ -330,7 +331,7 @@ class CustomerController extends Controller
                     $liveSession = $netData;
 
                     if (!empty($netData['ip_address']) && filter_var($netData['ip_address'], FILTER_VALIDATE_IP)) {
-                        $rawIp = $rawIp ?: $netData['ip_address'];
+                        $rawIp = $netData['ip_address'];
                         $customer->update([
                             'ip_address' => $netData['ip_address'],
                             'pppoe_user' => $netData['pppoe_user'] ?? $customer->pppoe_user,
@@ -462,36 +463,5 @@ class CustomerController extends Controller
                 'timestamp'       => now()->toIso8601String(),
             ]
         ]);
-    }
-
-    public function updateNetworkInfo(Request $request, Customer $customer)
-    {
-        $validated = $request->validate([
-            'ip_address' => 'nullable|ip|max:45',
-            'pppoe_user' => 'nullable|string|max:128',
-        ], [
-            'ip_address.ip' => 'Format IP Address tidak valid (gunakan format IPv4 atau IPv6 yang sah).',
-        ]);
-
-        $customer->update([
-            'ip_address' => $validated['ip_address'] ?? null,
-            'pppoe_user' => $validated['pppoe_user'] ?? null,
-        ]);
-
-        if ($request->wantsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'message' => "Data jaringan pelanggan {$customer->name} ({$customer->no_services}) berhasil diperbarui.",
-                'customer' => [
-                    'id'          => $customer->id,
-                    'no_services' => $customer->no_services,
-                    'name'        => $customer->name,
-                    'ip_address'  => $customer->ip_address,
-                    'pppoe_user'  => $customer->pppoe_user,
-                ]
-            ]);
-        }
-
-        return back()->with('success', "Data IP/PPPoE pelanggan {$customer->name} ({$customer->no_services}) berhasil diperbarui.");
     }
 }
