@@ -75,7 +75,7 @@ class UserController extends Controller implements HasMiddleware
     {
         $validated = $request->validate([
             'name'                => 'required|string|max:255',
-            'email'               => 'required|email|unique:users,email',
+            'email'               => 'required|email|max:255|unique:users,email',
             'phone'               => 'nullable|string|max:20|unique:users,phone',
             'role'                => 'required|in:admin,operator,technician',
             'technician_group_id' => 'nullable|exists:technician_groups,id',
@@ -101,7 +101,7 @@ class UserController extends Controller implements HasMiddleware
 
         $validated = $request->validate([
             'name'                => 'required|string|max:255',
-            'email'               => ['required', 'email', Rule::unique('users')->ignore($user->id)],
+            'email'               => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'phone'               => ['nullable', 'string', 'max:20', Rule::unique('users')->ignore($user->id)],
             'role'                => 'required|in:admin,operator,technician',
             'technician_group_id' => 'nullable|exists:technician_groups,id',

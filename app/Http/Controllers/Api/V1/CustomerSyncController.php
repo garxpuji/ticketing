@@ -39,7 +39,7 @@ class CustomerSyncController extends Controller
             foreach (array_chunk($records, 300) as $chunk) {
                 $this->store($tenant, $chunk, $now);
             }
-        });
+        }, attempts: 10);
 
         $count = count($records);
 

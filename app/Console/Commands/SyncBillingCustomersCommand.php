@@ -204,7 +204,8 @@ class SyncBillingCustomersCommand extends Command
             $noServices = $cust['no_services'] ?? $cust['no_layanan'] ?? null;
             $name = $cust['name'] ?? $cust['nama'] ?? null;
 
-            if (!$remoteId || !$noServices || !$name) {
+            // Letters would all become ID 0, and those customers would overwrite each other.
+            if (!filter_var($remoteId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) || !$noServices || !$name) {
                 continue;
             }
 
@@ -360,6 +361,7 @@ class SyncBillingCustomersCommand extends Command
             $rows = array_values(array_diff_key($rows, $tooLong));
         }
 
+        // Several workers write to this table at once, so MySQL may pick this sync as a deadlock victim.
         DB::transaction(function () use ($tenant, $rows, $portsBefore) {
             $current = Customer::where('billing_node_id', $tenant->id)->lockForUpdate()
                 ->get(['id', 'remote_customer_id', 'odp_name', 'port_number', 'ip_address', 'gps_verified_at', 'port_changed_at'])
@@ -399,7 +401,7 @@ class SyncBillingCustomersCommand extends Command
             foreach (array_chunk($rows, 500) as $chunk) {
                 Customer::syncFromBilling($chunk);
             }
-        });
+        }, attempts: 10);
 
         return count($rows);
     }
@@ -522,8 +524,8 @@ class SyncBillingCustomersCommand extends Command
 
                 $gps = GpsCoordinates::normalize($sampleCust?->latitude, $sampleCust?->longitude);
 
-                $newOdp = Odp::create([
-                    'code_odp'        => $code,
+                // Another billing with the same ODP may create it at the same moment.
+                $newOdp = Odp::createOrFirst(['code_odp' => $code], [
                     'name'            => 'ODP ' . $clean,
                     'latitude'        => $gps['latitude'] ?? null,
                     'longitude'       => $gps['longitude'] ?? null,
@@ -537,9 +539,12 @@ class SyncBillingCustomersCommand extends Command
                 $createdCount++;
             }
 
-            Customer::where('billing_node_id', $tenant->id)
-                ->where('odp_name', $rawName)
-                ->update(['odp_name' => $code]);
+            // Only old rows still carry another spelling; rewriting all of them locks out the other billings.
+            if ($rawName !== $code) {
+                DB::transaction(fn () => Customer::where('billing_node_id', $tenant->id)
+                    ->where('odp_name', $rawName)
+                    ->update(['odp_name' => $code]), attempts: 10);
+            }
         }
 
         if ($createdCount > 0) {

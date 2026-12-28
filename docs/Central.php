@@ -175,7 +175,7 @@ if (!class_exists('CI_Controller')) {
 class Central extends CI_Controller
 {
     // Konfigurasi Central Ticket System
-    private $central_url = 'https://tiket.gayuh.net.id/api/v1'; // Sesuaikan dengan domain server Central Anda
+    private $central_url = 'https://tiket.gayuh.net.id/api/v1'; // Dipakai jika central_url belum diisi di application/config/central.php
     private $api_key     = ''; // Diinisialisasi di __construct secara aman (Git-Safe)
 
     public function __construct()
@@ -189,6 +189,9 @@ class Central extends CI_Controller
             ?: (isset($_ENV['CENTRAL_API_KEY']) ? $_ENV['CENTRAL_API_KEY'] : null)
             ?: (function_exists('config_item') ? config_item('central_api_key') : null)
             ?: '';
+
+        $url = getenv('CENTRAL_URL') ?: (function_exists('config_item') ? config_item('central_url') : null);
+        $this->central_url = rtrim($url ?: $this->central_url, '/');
     }
 
     /**

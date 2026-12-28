@@ -617,10 +617,12 @@ sudo supervisorctl status
 
 ## 18. Langkah 16: Setup Laravel Cron Scheduler
 
-Buka crontab sistem Ubuntu:
+Scheduler menjalankan backup database setiap jam 02:00 dan sinkronisasi pelanggan semua billing setiap jam 03:00.
+
+Buka crontab milik `www-data`, bukan `root`, supaya folder backup dan log tetap bisa ditulis oleh web:
 
 ```bash
-sudo crontab -e
+sudo crontab -u www-data -e
 ```
 
 *(Pilih editor `1` untuk nano)*.
@@ -632,6 +634,8 @@ Tambahkan baris berikut di baris terbawah:
 ```
 
 Simpan file (`Ctrl + O` -> `Enter` -> `Ctrl + X`).
+
+> **Server lama:** jika baris ini sudah ada di `sudo crontab -e` (milik root), hapus dari sana, lalu jalankan `sudo chown -R www-data:www-data /var/www/central-ticketing/storage`.
 
 ---
 

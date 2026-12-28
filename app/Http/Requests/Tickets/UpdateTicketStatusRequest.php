@@ -28,7 +28,7 @@ class UpdateTicketStatusRequest extends FormRequest
             'status' => ['required', Rule::enum(TicketStatus::class)],
             'latitude' => [Rule::excludeIf(!$requiresLocation), 'required', 'numeric', 'between:-90,90'],
             'longitude' => [Rule::excludeIf(!$requiresLocation), 'required', 'numeric', 'between:-180,180'],
-            'remark' => ['required', 'string'],
+            'remark' => ['required', 'string', 'max:15000'],
         ];
     }
 

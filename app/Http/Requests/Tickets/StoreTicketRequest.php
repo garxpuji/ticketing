@@ -23,6 +23,8 @@ class StoreTicketRequest extends FormRequest
     }
 
     /**
+     * The TEXT columns hold 65,535 bytes, which is 16,000 characters of any kind.
+     *
      * @return array<string, array<int, string>>
      */
     public function rules(): array
@@ -34,12 +36,12 @@ class StoreTicketRequest extends FormRequest
             'no_services'         => ['required', 'string', 'max:100'],
             'customer_name'       => ['required', 'string', 'max:255'],
             'customer_phone'      => ['nullable', 'string', 'max:25'],
-            'customer_address'    => ['nullable', 'string'],
+            'customer_address'    => ['nullable', 'string', 'max:16000'],
             'latitude'            => ['nullable', 'string', 'max:50'],
             'longitude'           => ['nullable', 'string', 'max:50'],
             'category_name'       => ['nullable', 'string', 'max:100'],
             'technician_group_id' => ['nullable', 'exists:technician_groups,id'],
-            'problem_description' => ['required', 'string'],
+            'problem_description' => ['required', 'string', 'max:16000'],
             'picture'             => ['nullable', 'string', 'max:255'],
             'created_by_name'     => ['nullable', 'string', 'max:100'],
             'created_by_role'     => ['nullable', 'string', 'max:50'],

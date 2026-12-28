@@ -36,7 +36,7 @@ export class SearchableSelect {
 
         this.wrapper = document.createElement('div');
         this.wrapper.className = isFullWidth
-            ? 'relative block w-full searchable-select-wrapper text-left'
+            ? 'relative block w-full min-w-0 searchable-select-wrapper text-left'
             : 'relative inline-block searchable-select-wrapper text-left';
 
         this.select.parentNode.insertBefore(this.wrapper, this.select);

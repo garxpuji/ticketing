@@ -19,6 +19,7 @@ use App\Services\TelegramService;
 use App\Support\GpsCoordinates;
 use App\Support\PhoneNumber;
 use App\Support\PingResult;
+use Database\Seeders\ProductionOdpSeeder;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Database\SQLiteConnection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -427,10 +428,11 @@ class DataConsistencyRegressionTest extends TestCase
         $this->loginAs('admin');
 
         foreach (['/customers?page=' => 'customers', '/maps?unmarked_page=' => 'unmarkedCustomers'] as $url => $list) {
-            // SQLite keeps insertion order anyway, so check the tie-breaker in the query itself.
+            // SQLite keeps insertion order anyway and MySQL quotes with backticks, so check the tie-breaker in the query itself.
             DB::enableQueryLog();
             $ids = collect(range(1, 5))->flatMap(fn (int $page) => $this->get($url . $page)->viewData($list)->pluck('id'));
-            $queries = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $sql) => str_contains($sql, 'order by "updated_at" desc'));
+            $queries = collect(DB::getQueryLog())->pluck('query')->map(fn (string $sql) => str_replace('`', '"', $sql))
+                ->filter(fn (string $sql) => str_contains($sql, 'order by "updated_at" desc'));
             DB::flushQueryLog();
 
             $this->assertCount(60, $ids->unique());
@@ -1074,5 +1076,109 @@ class DataConsistencyRegressionTest extends TestCase
         $ticket = ['no_services' => '101', 'customer_name' => 'P', 'problem_description' => 'LOS', 'picture' => str_repeat('a', 300)];
 
         $this->postJson('/api/v1/tickets', $ticket, ['X-API-KEY' => 'kunci-BILL-A'])->assertUnprocessable()->assertJsonValidationErrors('picture');
+    }
+
+    public function test_billing_sends_tickets_to_the_configured_central(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'ci3');
+        $port = random_int(20000, 60000);
+        $router = "$file.php";
+        file_put_contents($router, '<?php echo json_encode(["success" => true, "path" => $_SERVER["REQUEST_URI"], "key" => $_SERVER["HTTP_X_API_KEY"]]);');
+        $server = new Process([PHP_BINARY, '-S', "127.0.0.1:$port", $router]);
+        $server->start();
+        try {
+            $server->waitUntil(fn (string $type, string $output) => str_contains($output, 'started'));
+            $answer = json_decode((new Process(
+                [PHP_BINARY, base_path('tests/Fixtures/run-central.php'), $file, 'send_ticket', '{"no_services": "101"}'],
+                null, ['CENTRAL_API_KEY' => false, 'CENTRAL_URL' => false, 'CONFIG_URL' => "http://127.0.0.1:$port/api/v1/"]
+            ))->mustRun()->getOutput(), true);
+        } finally {
+            $server->stop(0);
+            unlink($file);
+            unlink($router);
+        }
+
+        $this->assertSame(['code' => 200, 'body' => ['success' => true, 'path' => '/api/v1/tickets', 'key' => 'rahasia']], $answer);
+    }
+
+    public function test_customer_ids_must_be_numbers(): void
+    {
+        $key = ['X-API-KEY' => 'kunci-BILL-A'];
+        $row = fn (mixed $id) => ['remote_customer_id' => $id, 'no_services' => "1$id", 'name' => 'A'];
+
+        $this->postJson('/api/v1/sync-customer', [$row('CUST-1'), $row('CUST-2')], $key)->assertUnprocessable();
+        $this->postJson('/api/v1/sync-customer', $row('CUST-1'), $key)->assertUnprocessable();
+        $this->assertSame(0, Customer::count());
+        $this->postJson('/api/v1/sync-customer', [$row('7'), $row(8)], $key)->assertOk();
+
+        Http::fake(['*/central/customers' => Http::response(['data' => [$row('X-1'), $row('X-2'), $row('9')]]), '*' => Http::response([], 404)]);
+        $this->sync();
+        $this->assertSame([9], Customer::pluck('remote_customer_id')->all());
+    }
+
+    public function test_seeding_odps_again_keeps_the_changes_made_in_central(): void
+    {
+        $seed = fn () => $this->artisan('db:seed', ['--class' => ProductionOdpSeeder::class, '--force' => true])->assertSuccessful();
+        $seed();
+        $total = Odp::count();
+        $this->assertGreaterThan(300, $total);
+        // The survey point of ODP-I7 lies in Spain.
+        $this->assertNull(Odp::firstWhere('code_odp', 'ODP-I7')->latitude);
+        $this->assertSame($total - 1, Odp::hasGpsCoordinates()->count());
+
+        $odp = Odp::firstWhere('code_odp', 'ODP-A1');
+        $odp->update($edited = ['name' => 'Depan Masjid', 'latitude' => '-6.5', 'notes' => 'dicek', 'status' => 'damaged']);
+        Odp::firstWhere('code_odp', 'ODP-A2')->delete();
+        Odp::firstWhere('code_odp', 'ODP-A3')->forceDelete();
+        $seed();
+
+        $this->assertSame($edited, $odp->fresh()->only(array_keys($edited)));
+        $this->assertNull(Odp::firstWhere('code_odp', 'ODP-A2'));
+        $this->assertNotNull(Odp::firstWhere('code_odp', 'ODP-A3'));
+    }
+
+    public function test_exports_refuse_an_invalid_period(): void
+    {
+        $this->ticket('TKT-1');
+        $this->loginAs('admin');
+        $period = ['period' => 'range', 'date_from' => '2026-12-31', 'date_to' => '2026-01-01', 'status' => 'pending'];
+
+        foreach (['csv', 'excel', 'pdf'] as $format) {
+            $this->get(route("tickets.export.$format", $period))->assertRedirect(route('tickets.index', $period))
+                ->assertSessionHas('error', 'Ekspor dibatalkan. Dari Tanggal tidak boleh lebih besar daripada Sampai Tanggal.');
+        }
+        $this->get(route('tickets.export.csv', ['status' => 'pending']))->assertOk();
+    }
+
+    public function test_all_billings_are_synced_every_night(): void
+    {
+        Queue::fake();
+        $this->billing('BILL-B');
+        $this->travelTo(now()->setTime(3, 0));
+
+        $this->artisan('schedule:run')->assertSuccessful();
+
+        Queue::assertPushed(SyncBillingCustomersJob::class, 1);
+        Queue::pushed(SyncBillingCustomersJob::class)->first()->handle();
+        $this->assertSame(['BILL-A', 'BILL-B'], Queue::pushed(SyncBillingCustomersJob::class)->pluck('tenantCode')->filter()->sort()->values()->all());
+    }
+
+    public function test_input_longer_than_the_columns_is_refused(): void
+    {
+        Queue::fake();
+        $this->loginAs('admin');
+        $odp = ['code_odp' => 'A1', 'latitude' => '-6.1', 'longitude' => '107.1', 'total_ports' => 16, 'status' => 'active'];
+        $long = '6.' . str_repeat('1', 60);
+
+        $this->postJson('/maps/odp', ['code_odp' => str_repeat('K', 97)] + $odp)->assertJsonValidationErrors('code_odp');
+        $this->postJson('/maps/odp', ['latitude' => "-$long"] + $odp)->assertJsonValidationErrors('latitude');
+        $this->postJson('/maps/odp', ['code_odp' => str_repeat('K', 96), 'latitude' => -6.123456789012345] + $odp)->assertOk();
+        $this->postJson("/customers/{$this->customer(1)->id}/coordinates", ['latitude' => "-$long", 'longitude' => 107])->assertJsonValidationErrors('latitude');
+
+        $ticket = ['billing_instance_id' => $this->billing->id, 'no_services' => '101', 'customer_name' => 'A', 'problem_description' => 'LOS'];
+        $this->postJson('/tickets', ['problem_description' => str_repeat('a', 16001)] + $ticket)->assertJsonValidationErrors('problem_description');
+        $this->postJson('/tickets', ['problem_description' => str_repeat("\u{1F600}", 16000)] + $ticket)->assertSessionHas('success');
+        $this->postJson('/tickets/' . Ticket::sole()->id . '/status', ['status' => 'process', 'remark' => str_repeat('a', 15001)])->assertJsonValidationErrors('remark');
+        $this->postJson('/users', ['name' => 'A', 'email' => str_repeat('a', 250) . '@example.test', 'role' => 'admin', 'password' => 'rahasia-sekali'])->assertJsonValidationErrors('email');
     }
 }

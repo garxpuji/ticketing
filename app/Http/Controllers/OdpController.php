@@ -226,10 +226,10 @@ class OdpController extends Controller
         }
 
         $validated = $request->validate([
-            'code_odp'        => ['required', 'string', 'max:100'],
+            'code_odp'        => ['required', 'string', 'max:96'],
             'name'            => ['nullable', 'string', 'max:255'],
-            'latitude'        => ['required', 'numeric', 'between:-90,90'],
-            'longitude'       => ['required', 'numeric', 'between:-180,180'],
+            'latitude'        => ['required', 'numeric', 'decimal:0,20', 'between:-90,90'],
+            'longitude'       => ['required', 'numeric', 'decimal:0,20', 'between:-180,180'],
             'total_ports'     => ['required', 'integer', 'min:1', 'max:' . Odp::MAX_PORTS],
             'status'          => ['required', 'in:active,full,maintenance,damaged'],
             'photo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
@@ -348,10 +348,10 @@ class OdpController extends Controller
         $odp = Odp::findOrFail($id);
 
         $validated = $request->validate([
-            'code_odp'        => ['required', 'string', 'max:100'],
+            'code_odp'        => ['required', 'string', 'max:96'],
             'name'            => ['nullable', 'string', 'max:255'],
-            'latitude'        => ['required', 'numeric', 'between:-90,90'],
-            'longitude'       => ['required', 'numeric', 'between:-180,180'],
+            'latitude'        => ['required', 'numeric', 'decimal:0,20', 'between:-90,90'],
+            'longitude'       => ['required', 'numeric', 'decimal:0,20', 'between:-180,180'],
             'total_ports'     => ['required', 'integer', 'min:1', 'max:' . Odp::MAX_PORTS],
             'status'          => ['required', 'in:active,full,maintenance,damaged'],
             'photo'           => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],

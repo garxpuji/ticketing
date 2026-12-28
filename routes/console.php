@@ -12,3 +12,7 @@ Illuminate\Support\Facades\Schedule::command('db:backup --gzip --retention=14')
     ->dailyAt('02:00')
     ->runInBackground();
 
+// Sinkronisasi pelanggan dan ODP semua billing, setelah backup selesai (Setiap jam 03:00 Malam)
+Illuminate\Support\Facades\Schedule::job(new App\Jobs\SyncBillingCustomersJob(null, true))
+    ->dailyAt('03:00');
+

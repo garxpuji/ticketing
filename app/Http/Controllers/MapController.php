@@ -148,8 +148,8 @@ class MapController extends Controller
             abort(403, 'Akses ditolak. Teknisi tidak memiliki izin untuk menandai atau mengubah titik koordinat GPS pelanggan.');
         }
         $request->validate([
-            'latitude'  => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'latitude'  => ['required', 'numeric', 'decimal:0,20', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'decimal:0,20', 'between:-180,180'],
         ]);
 
         // 0,0 means "no location"; saving it would lock out the real one from billing.

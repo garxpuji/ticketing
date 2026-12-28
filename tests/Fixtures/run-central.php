@@ -4,7 +4,7 @@
  * Runs one endpoint of docs/Central.php outside CodeIgniter, against a SQLite file.
  * Usage: php run-central.php <sqlite file> <method> <json body> [method arguments]
  * The MikroTik router is unreachable unless ROUTER=up. SESSIONS holds its answers as JSON: {"/ppp/active/print": [...]}.
- * CENTRAL_URL replaces the address of the Central API, so nothing is ever sent to the real one.
+ * CONFIG_URL is the central_url in application/config/central.php; the default never reaches the real Central.
  */
 error_reporting(E_ALL & ~E_DEPRECATED);
 define('BASEPATH', '/');
@@ -143,7 +143,10 @@ class CI_Controller
     }
 }
 
-function config_item() { return 'rahasia'; }
+function config_item($key)
+{
+    return ['central_api_key' => 'rahasia', 'central_url' => getenv('CONFIG_URL') ?: 'http://127.0.0.1:9/api/v1/'][$key] ?? null;
+}
 $_SERVER['HTTP_X_API_KEY'] = 'rahasia';
 
 define('APPPATH', '/');
@@ -167,6 +170,5 @@ class Mikweb
 
 require dirname(__DIR__, 2) . '/docs/Central.php';
 $central = new Central;
-(new ReflectionProperty($central, 'central_url'))->setValue($central, getenv('CENTRAL_URL') ?: 'http://127.0.0.1:9');
 $central->$method(...array_slice($argv, 4));
 echo json_encode(['code' => $central->output->code, 'body' => json_decode($central->output->body, true)]);

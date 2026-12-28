@@ -637,12 +637,12 @@ sudo supervisorctl status
 
 ## 18. Langkah 16: Setup Laravel Cron Scheduler
 
-Aplikasi Central-Ticketing membutuhkan scheduler untuk pemantauan tiket otomatis dan sinkronisasi berkala data node billing.
+Scheduler menjalankan backup database setiap jam 02:00 dan sinkronisasi pelanggan semua billing setiap jam 03:00.
 
-Buka crontab sistem:
+Buka crontab milik `www-data`, bukan `root`, supaya folder backup dan log tetap bisa ditulis oleh web:
 
 ```bash
-sudo crontab -e
+sudo crontab -u www-data -e
 ```
 
 *(Jika baru pertama kali dibuka, tekan `1` untuk memilih editor nano).*
@@ -654,6 +654,8 @@ Tambahkan satu baris perintah ini di baris paling akhir:
 ```
 
 Simpan (`Ctrl + O` -> `Enter` -> `Ctrl + X`).
+
+> **Server lama:** jika baris ini sudah ada di `sudo crontab -e` (milik root), hapus dari sana, lalu jalankan `sudo chown -R www-data:www-data /var/www/central-ticketing/storage`.
 
 ---
 

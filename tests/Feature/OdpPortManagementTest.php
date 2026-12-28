@@ -81,7 +81,7 @@ class OdpPortManagementTest extends TestCase
     {
         $customer = Customer::create([
             'billing_node_id' => $this->billing->id,
-            'remote_customer_id' => 'REMOTE-001',
+            'remote_customer_id' => 1,
             'name' => 'Pelanggan Uji',
             'no_services' => '2026001',
             'status' => 'active',
@@ -109,7 +109,7 @@ class OdpPortManagementTest extends TestCase
     {
         $customer = Customer::create([
             'billing_node_id' => $this->billing->id,
-            'remote_customer_id' => 'REMOTE-002',
+            'remote_customer_id' => 2,
             'name' => 'Pelanggan Terpasang',
             'no_services' => '2026002',
             'odp_name' => 'ODP-TEST-01',
@@ -152,7 +152,7 @@ class OdpPortManagementTest extends TestCase
     {
         $customerInNode = Customer::create([
             'billing_node_id' => $this->billing->id,
-            'remote_customer_id' => 'REMOTE-003',
+            'remote_customer_id' => 3,
             'name' => 'Siti Soleha',
             'no_services' => '10203040',
             'status' => 'active',
@@ -167,7 +167,7 @@ class OdpPortManagementTest extends TestCase
 
         $customerInOtherNode = Customer::create([
             'billing_node_id' => $otherBilling->id,
-            'remote_customer_id' => 'REMOTE-004',
+            'remote_customer_id' => 4,
             'name' => 'Siti In Other Node',
             'no_services' => '99999999',
             'status' => 'active',
@@ -197,7 +197,7 @@ class OdpPortManagementTest extends TestCase
     {
         $customer = Customer::create([
             'billing_node_id' => $this->billing->id,
-            'remote_customer_id' => 'REMOTE-005',
+            'remote_customer_id' => 5,
             'name' => 'Ahmad Dahlan',
             'no_services' => '2026101',
             'status' => 'active',
@@ -226,7 +226,7 @@ class OdpPortManagementTest extends TestCase
     {
         $customer = Customer::create([
             'billing_node_id' => $this->billing->id,
-            'remote_customer_id' => 'REMOTE-006',
+            'remote_customer_id' => 6,
             'name' => 'Ahmad Dahlan',
             'no_services' => '2026101',
             'odp_name' => 'ODP-TEST-01',
@@ -282,7 +282,7 @@ class OdpPortManagementTest extends TestCase
         // Client 1 from Node 1 on Port 1
         Customer::create([
             'billing_node_id' => $this->billing->id,
-            'remote_customer_id' => 'REMOTE-A1',
+            'remote_customer_id' => 7,
             'name' => 'Client A',
             'no_services' => '1001',
             'odp_name' => 'ODP-TEST-01',
@@ -293,7 +293,7 @@ class OdpPortManagementTest extends TestCase
         // Client 2 from Node 2 on Port 5
         Customer::create([
             'billing_node_id' => $billing2->id,
-            'remote_customer_id' => 'REMOTE-B1',
+            'remote_customer_id' => 8,
             'name' => 'Client B',
             'no_services' => '2001',
             'odp_name' => 'ODP-TEST-01',
@@ -334,7 +334,7 @@ class OdpPortManagementTest extends TestCase
         // Client 1 from Node 1 on Port 2
         Customer::create([
             'billing_node_id' => $this->billing->id,
-            'remote_customer_id' => 'CUST-N1',
+            'remote_customer_id' => 9,
             'name' => 'Customer Node Satu',
             'no_services' => '1111',
             'odp_name' => 'ODP-TEST-01',
@@ -345,7 +345,7 @@ class OdpPortManagementTest extends TestCase
         // Client 2 from Node 2 on Port 6
         Customer::create([
             'billing_node_id' => $billing2->id,
-            'remote_customer_id' => 'CUST-N2',
+            'remote_customer_id' => 10,
             'name' => 'Customer Node Dua',
             'no_services' => '2222',
             'odp_name' => 'ODP-TEST-01',
@@ -396,7 +396,7 @@ class OdpPortManagementTest extends TestCase
     {
         Customer::create([
             'billing_node_id' => $this->billing->id,
-            'remote_customer_id' => 'REMOTE-MAP-001',
+            'remote_customer_id' => 11,
             'name' => 'Customer Map Test',
             'no_services' => '2026999',
             'odp_name' => 'ODP-TEST-01',

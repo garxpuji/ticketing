@@ -405,6 +405,7 @@ class ProductionOdpSeeder extends Seeder
             $note = null;
             if (abs((float)$lat) > 15 || abs((float)$lng) < 50) {
                 $note = "[PERINGATAN KOORDINAT]: Koordinat ({$lat}, {$lng}) berada di luar area Indonesia, perlu verifikasi GPS lapangan.";
+                $lat = $lng = null;
             }
 
             $processed[$code] = [
@@ -428,23 +429,18 @@ class ProductionOdpSeeder extends Seeder
             $this->command->warn("Ditemukan " . count($duplicateLog) . " duplikasi kode ODP yang dinormalisasi: " . implode(', ', array_keys($duplicateLog)));
         }
 
-        // Perform chunked idempotent upsert into MariaDB
+        // Only adds missing ODPs: existing ones may have been edited or deleted in Central.
         DB::beginTransaction();
         try {
             $chunks = array_chunk(array_values($processed), 50);
             $insertedCount = 0;
 
             foreach ($chunks as $chunk) {
-                Odp::upsert(
-                    $chunk,
-                    ['code_odp'],
-                    ['name', 'latitude', 'longitude', 'status', 'notes', 'updated_at']
-                );
-                $insertedCount += count($chunk);
+                $insertedCount += Odp::insertOrIgnore($chunk);
             }
 
             DB::commit();
-            $this->command->info("✓ Berhasil menyimpan {$insertedCount} data ODP ke database MariaDB.");
+            $this->command->info("✓ {$insertedCount} ODP baru ditambahkan. " . (count($processed) - $insertedCount) . ' ODP yang sudah ada tidak diubah.');
         } catch (\Throwable $e) {
             DB::rollBack();
             $this->command->error("✗ Gagal melakukan batch insert: " . $e->getMessage());

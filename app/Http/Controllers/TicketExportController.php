@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use App\Models\Ticket;
 use App\Models\BillingInstance;
@@ -40,8 +41,22 @@ class TicketExportController extends Controller
         return $this->getFilteredTicketsQuery($request)->get();
     }
 
+    // An invalid period is not applied, so the file would silently hold every ticket.
+    private function rejectInvalidPeriod(Request $request): ?RedirectResponse
+    {
+        $error = $this->ticketFilter->resolveDateFilter($request)['error'];
+
+        return $error
+            ? redirect()->route('tickets.index', $request->query())->with('error', "Ekspor dibatalkan. {$error}")
+            : null;
+    }
+
     public function exportCsv(Request $request)
     {
+        if ($rejected = $this->rejectInvalidPeriod($request)) {
+            return $rejected;
+        }
+
         $tickets = $this->getFilteredTicketsQuery($request)->lazy(500);
         $filename = 'tickets_export_' . date('Ymd_His') . '.csv';
 
@@ -111,6 +126,10 @@ class TicketExportController extends Controller
 
     public function exportExcel(Request $request)
     {
+        if ($rejected = $this->rejectInvalidPeriod($request)) {
+            return $rejected;
+        }
+
         $tickets = $this->getFilteredTickets($request);
         $filename = 'tickets_export_' . date('Ymd_His') . '.xlsx';
 
@@ -237,6 +256,10 @@ class TicketExportController extends Controller
 
     public function exportPdf(Request $request)
     {
+        if ($rejected = $this->rejectInvalidPeriod($request)) {
+            return $rejected;
+        }
+
         $tickets = $this->getFilteredTickets($request);
         $filename = 'tickets_laporan_' . date('Ymd_His') . '.pdf';
 

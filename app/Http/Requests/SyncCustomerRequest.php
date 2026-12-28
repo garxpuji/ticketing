@@ -46,7 +46,7 @@ class SyncCustomerRequest extends FormRequest
             }
 
             return [
-                '*.remote_customer_id' => 'required',
+                '*.remote_customer_id' => 'required|integer|min:1',
                 '*.no_services' => 'required|string|max:50',
                 '*.name' => 'required|string|max:255',
                 '*.phone' => 'nullable|string|max:25',
@@ -66,7 +66,7 @@ class SyncCustomerRequest extends FormRequest
 
         // Single object or standard request fields
         return [
-            'remote_customer_id' => 'required',
+            'remote_customer_id' => 'required|integer|min:1',
             'no_services' => 'required|string|max:50',
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:25',

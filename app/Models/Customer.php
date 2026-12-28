@@ -76,6 +76,7 @@ class Customer extends Model
         return [
             'name'         => $cut($row['name'], 255),
             'phone'        => $cut($row['phone'] ?? null, 25),
+            'address'      => $cut($row['address'] ?? null, 16000),
             'package_name' => $cut($row['package_name'] ?? null, 100),
             'odp_name'     => $drop($row['odp_name'] ?? null, 100),
             'pppoe_user'   => $drop($row['pppoe_user'] ?? null, 128),
