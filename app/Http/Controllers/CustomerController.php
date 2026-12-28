@@ -11,6 +11,7 @@ use App\Enums\UserRole;
 use App\Models\Customer;
 use App\Models\BillingInstance;
 use App\Models\Ticket;
+use App\Support\PingResult;
 use Symfony\Component\Process\Process;
 
 class CustomerController extends Controller
@@ -408,44 +409,7 @@ class CustomerController extends Controller
             ], 500);
         }
 
-        $packetLoss = null;
-        if (preg_match('/(\d+)%\s*(?:packet\s*)?loss/i', $output, $lossMatch)) {
-            $packetLoss = (int) $lossMatch[1];
-        } else {
-            $packetLoss = ($exitCode === 0) ? 0 : 100;
-        }
-
-        $avgLatency = null;
-        $minLatency = null;
-        $maxLatency = null;
-
-        // Windows: Minimum = 1ms, Maximum = 3ms, Average = 2ms
-        if (preg_match('/(?:Minimum|min)[ =:\/]+([\d\.]+)(?:ms)?[,\s]+(?:Maximum|max)[ =:\/]+([\d\.]+)(?:ms)?[,\s]+(?:Average|avg)[ =:\/]+([\d\.]+)(?:ms)?/i', $output, $statMatches)) {
-            $minLatency = round((float) $statMatches[1], 1);
-            $maxLatency = round((float) $statMatches[2], 1);
-            $avgLatency = round((float) $statMatches[3], 1);
-        }
-        // Linux: rtt min/avg/max/mdev = 0.038/0.052/0.071/0.014 ms
-        elseif (preg_match('/rtt\s+min\/avg\/max\/mdev\s*=\s*([\d\.]+)\/([\d\.]+)\/([\d\.]+)/i', $output, $linuxMatches)) {
-            $minLatency = round((float) $linuxMatches[1], 1);
-            $avgLatency = round((float) $linuxMatches[2], 1);
-            $maxLatency = round((float) $linuxMatches[3], 1);
-        }
-        // Fallback individual line matches: Reply from ... time=2ms or time<1ms
-        elseif (preg_match_all('/time[=<]([\d\.]+)\s*ms/i', $output, $timeMatches) && !empty($timeMatches[1])) {
-            $latencies = array_map('floatval', $timeMatches[1]);
-            $minLatency = round(min($latencies), 1);
-            $maxLatency = round(max($latencies), 1);
-            $avgLatency = round(array_sum($latencies) / count($latencies), 1);
-        }
-
-        if ($packetLoss === 0 && ($avgLatency !== null || $exitCode === 0)) {
-            $status = 'online';
-        } elseif ($packetLoss > 0 && $packetLoss < 100) {
-            $status = 'unstable';
-        } else {
-            $status = 'offline';
-        }
+        $result = PingResult::parse($output, $exitCode, $isWindows);
 
         return response()->json([
             'success' => true,
@@ -458,12 +422,12 @@ class CustomerController extends Controller
             ],
             'session'  => $liveSession,
             'result'   => [
-                'status'          => $status,
-                'is_online'       => $status !== 'offline',
-                'packet_loss_pct' => $packetLoss,
-                'latency_ms'      => $avgLatency,
-                'min_latency_ms'  => $minLatency,
-                'max_latency_ms'  => $maxLatency,
+                'status'          => $result['status'],
+                'is_online'       => $result['status'] !== 'offline',
+                'packet_loss_pct' => $result['packet_loss'],
+                'latency_ms'      => $result['avg'],
+                'min_latency_ms'  => $result['min'],
+                'max_latency_ms'  => $result['max'],
                 'duration_ms'     => $durationMs,
                 'raw_output'      => trim($output),
                 'timestamp'       => now()->toIso8601String(),

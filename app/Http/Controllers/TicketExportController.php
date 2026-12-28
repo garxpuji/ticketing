@@ -17,6 +17,8 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Dompdf\Canvas;
+use Illuminate\Support\Collection;
 
 class TicketExportController extends Controller
 {
@@ -256,9 +258,42 @@ class TicketExportController extends Controller
         $dateFilter = $this->ticketFilter->resolveDateFilter($request);
         $periodLabel = $dateFilter['label'] ?? 'Semua waktu';
 
-        $pdf = Pdf::loadView('tickets.pdf', compact('tickets', 'selectedTenant', 'selectedTechnician', 'selectedGroup', 'periodLabel'))
-            ->setPaper('a4', 'landscape');
+        $canvas = $this->renderPdf($tickets, compact('selectedTenant', 'selectedTechnician', 'selectedGroup', 'periodLabel'));
 
-        return $pdf->download($filename);
+        return response($canvas->output(), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    }
+
+    // Dompdf needs about 1 MB per ticket, so the pages are rendered in parts onto one shared canvas.
+    private function renderPdf(Collection $tickets, array $data): Canvas
+    {
+        set_time_limit(300);
+        $canvas = null;
+
+        foreach ($tickets->isEmpty() ? [$tickets] : $tickets->chunk(100) as $part) {
+            $dompdf = Pdf::loadView('tickets.pdf', $data + [
+                'tickets'   => $part,
+                'total'     => $tickets->count(),
+                'firstPart' => $canvas === null,
+            ])->setPaper('a4', 'landscape')->getDomPDF();
+
+            if ($canvas) {
+                $canvas->new_page();
+                $dompdf->setCanvas($canvas);
+                $dompdf->getFontMetrics()->setCanvas($canvas);
+            }
+
+            $dompdf->render();
+            $canvas = $dompdf->getCanvas();
+            $font = $dompdf->getFontMetrics()->getFont('Helvetica');
+            unset($dompdf);
+            gc_collect_cycles();
+        }
+
+        $canvas->page_text($canvas->get_width() - 110, $canvas->get_height() - 26, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $font, 7, [0.29, 0.33, 0.41]);
+
+        return $canvas;
     }
 }

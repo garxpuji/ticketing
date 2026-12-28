@@ -6,6 +6,7 @@ use App\Models\BillingInstance;
 use App\Models\Customer;
 use App\Models\Odp;
 use App\Models\User;
+use App\Support\GpsCoordinates;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -61,7 +62,18 @@ class OdpSyncService
             }
         }
 
-        return $this->syncFromRestApi($tenant, $onProgress);
+        return $this->syncFromRestApi($tenant, $fresh, $onProgress);
+    }
+
+    // ODPs shared with another billing stay, because that billing still depends on them.
+    private function clearOdpsOf(BillingInstance $tenant): void
+    {
+        $codesOf = fn (string $operator) => Customer::where('billing_node_id', $operator, $tenant->id)
+            ->whereNotNull('odp_name')->distinct()->pluck('odp_name')
+            ->map(fn (string $code) => Odp::normalizeCode($code));
+
+        $codesOf('=')->diff($codesOf('!='))->unique()->chunk(500)
+            ->each(fn ($codes) => Odp::whereIn('code_odp', $codes)->forceDelete());
     }
 
     protected function syncFromDirectDatabase(BillingInstance $tenant, Connection $conn, bool $fresh, ?callable $onProgress): int
@@ -85,7 +97,7 @@ class OdpSyncService
         }
 
         if ($fresh) {
-            Odp::query()->delete();
+            $this->clearOdpsOf($tenant);
         }
 
         // Preload global surveyed coordinates to inherit if remote ODP has no GPS
@@ -134,6 +146,7 @@ class OdpSyncService
             }
         }
 
+        $grouped = array_diff_key($grouped, Odp::onlyTrashed()->pluck('id', 'code_odp')->all());
         $existingOdps = Odp::all()->keyBy('code_odp');
         $totalItems = count($grouped);
         $processed = 0;
@@ -145,8 +158,8 @@ class OdpSyncService
             $existing = $existingOdps->get($normalizedCode);
 
             // Coordinates: Remote > Existing record > Global surveyed > Customer sample
-            $lat = !empty($row->latitude) && $row->latitude !== '0' ? (string)$row->latitude : null;
-            $lng = !empty($row->longitude) && $row->longitude !== '0' ? (string)$row->longitude : null;
+            ['latitude' => $lat, 'longitude' => $lng] = GpsCoordinates::normalize($row->latitude ?? null, $row->longitude ?? null)
+                ?? ['latitude' => null, 'longitude' => null];
 
             if ((empty($lat) || empty($lng)) && $existing && !empty($existing->latitude) && $existing->latitude !== '0') {
                 $lat = $existing->latitude;
@@ -169,9 +182,8 @@ class OdpSyncService
                     ->where('latitude', '!=', '0')
                     ->first();
 
-                if ($sampleCust) {
-                    $lat = $sampleCust->latitude;
-                    $lng = $sampleCust->longitude;
+                if ($sampleGps = GpsCoordinates::normalize($sampleCust?->latitude, $sampleCust?->longitude)) {
+                    ['latitude' => $lat, 'longitude' => $lng] = $sampleGps;
                 }
             }
 
@@ -199,18 +211,9 @@ class OdpSyncService
             }
             $notes = !empty($notesParts) ? implode(' | ', $notesParts) : ($existing?->notes ?? null);
 
-            $usedPorts = Customer::where(function ($q) use ($normalizedCode, $clean, $rawCode) {
-                    $q->where('odp_name', $normalizedCode)
-                      ->orWhere('odp_name', $clean)
-                      ->orWhere('odp_name', $rawCode);
-                })
-                ->count();
-
-            $status = ($usedPorts >= $totalPorts && $totalPorts > 0) ? 'full' : ($existing?->status ?? 'active');
-
             $defaultUserId = User::where('role', 'admin')->value('id') ?? User::first()?->id ?? null;
 
-            Odp::updateOrCreate(
+            $odp = Odp::updateOrCreate(
                 [
                     'code_odp' => $normalizedCode,
                 ],
@@ -219,13 +222,13 @@ class OdpSyncService
                     'latitude'    => $lat,
                     'longitude'   => $lng,
                     'total_ports' => $totalPorts,
-                    'used_ports'  => $usedPorts,
-                    'status'      => $status,
+                    'status'      => $existing?->status ?? 'active',
                     'photo_path'  => $photoPath,
                     'notes'       => $notes,
                     'created_by'  => $existing?->created_by ?? $defaultUserId,
                 ]
             );
+            $odp->refreshPortUsage();
 
             $processed++;
             if ($onProgress && $processed % 50 === 0) {
@@ -240,7 +243,7 @@ class OdpSyncService
         return $processed;
     }
 
-    protected function syncFromRestApi(BillingInstance $tenant, ?callable $onProgress): int
+    protected function syncFromRestApi(BillingInstance $tenant, bool $fresh, ?callable $onProgress): int
     {
         if (empty($tenant->domain_url)) {
             return 0;
@@ -255,6 +258,11 @@ class OdpSyncService
                 $items = $data['data'] ?? (is_array($data) && array_is_list($data) ? $data : null);
 
                 if (!empty($items) && is_array($items)) {
+                    if ($fresh) {
+                        $this->clearOdpsOf($tenant);
+                    }
+
+                    $deletedCodes = Odp::onlyTrashed()->pluck('id', 'code_odp');
                     $count = 0;
                     foreach ($items as $odpItem) {
                         $rawCode = trim((string)($odpItem['code_odp'] ?? $odpItem['code'] ?? $odpItem['name'] ?? ''));
@@ -264,6 +272,8 @@ class OdpSyncService
                         $clean = strtoupper(trim((string)preg_replace('/-C[0-9]+$/i', '', $clean)));
                         $normalizedCode = 'ODP-' . $clean;
 
+                        if ($deletedCodes->has($normalizedCode)) continue;
+
                         $totalPorts = !empty($odpItem['total_ports'])
                             ? (int)$odpItem['total_ports']
                             : (!empty($odpItem['total_port']) ? (int)$odpItem['total_port'] : 16);
@@ -271,11 +281,10 @@ class OdpSyncService
                         $existingOdp = Odp::where('code_odp', $normalizedCode)->first();
 
                         // Central is the ODP master: billing only fills in coordinates that are still missing.
-                        $useRemoteGps = (float) $existingOdp?->latitude == 0
-                            && is_numeric($odpItem['latitude'] ?? null) && (float) $odpItem['latitude'] != 0
-                            && is_numeric($odpItem['longitude'] ?? null) && (float) $odpItem['longitude'] != 0;
-                        $finalLat = $useRemoteGps ? (string) $odpItem['latitude'] : $existingOdp?->latitude;
-                        $finalLng = $useRemoteGps ? (string) $odpItem['longitude'] : $existingOdp?->longitude;
+                        $remoteGps = GpsCoordinates::normalize($odpItem['latitude'] ?? null, $odpItem['longitude'] ?? null);
+                        $useRemoteGps = $remoteGps && (float) $existingOdp?->latitude == 0;
+                        $finalLat = $useRemoteGps ? $remoteGps['latitude'] : $existingOdp?->latitude;
+                        $finalLng = $useRemoteGps ? $remoteGps['longitude'] : $existingOdp?->longitude;
 
                         // Photo: Keep existing survey photo if remote has none
                         $photo = !empty($odpItem['photo']) && $odpItem['photo'] !== '-' ? trim($odpItem['photo']) : null;

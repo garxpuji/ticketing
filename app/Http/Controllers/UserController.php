@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\TechnicianGroup;
+use App\Models\Ticket;
+use App\Models\TicketTimeline;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -147,6 +149,10 @@ class UserController extends Controller implements HasMiddleware
         // Prevent deleting self
         if ($user->id === Auth::id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
+        }
+
+        if (Ticket::where('assigned_technician_id', $user->id)->exists() || TicketTimeline::where('user_id', $user->id)->exists()) {
+            return back()->with('error', "{$user->name} punya riwayat tiket, jadi akunnya tidak bisa dihapus. Ubah status akunnya menjadi Nonaktif supaya tidak bisa masuk lagi.");
         }
 
         $user->delete();

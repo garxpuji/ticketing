@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\TicketStatus;
+use App\Support\GpsCoordinates;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -51,6 +52,12 @@ class Ticket extends Model
         return $this->hasMany(TicketTimeline::class);
     }
 
+    /** @return array{latitude: string, longitude: string}|null */
+    public function gps(): ?array
+    {
+        return GpsCoordinates::normalize($this->latitude, $this->longitude);
+    }
+
     public function isClosed(): bool
     {
         return $this->status === TicketStatus::Close->value;
@@ -88,14 +95,14 @@ class Ticket extends Model
         return '-';
     }
 
-    // Strips audit suffix (" dari Windows ...") and status prefix ("Ubah status ke ...:") for export/UI.
+    // Strips the audit suffix that getClientDeviceInfo() appends (" dari Windows 10 <ip> Chrome <version>") and status prefix ("Ubah status ke ...:") for export/UI.
     public function cleanActionRemark(?string $remark): string
     {
         if (empty($remark)) {
             return '-';
         }
 
-        $cleaned = preg_replace('/\s+dari\s+(?:Windows|Unknown|Android|iOS|MacOS|Macintosh|Linux|Chrome|Edge|Firefox|Safari|Opera|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1).*$/i', '', $remark);
+        $cleaned = preg_replace('/\s+dari\s+(?:Windows(?:\s+\d+)?|Android|iOS|MacOS|Linux)\s+[0-9a-f.:]+\s+(?:Chrome|Edge|Firefox|Safari)\s+[\d.]+\s*$/i', '', $remark);
         $cleaned = trim((string) $cleaned);
 
         $cleaned = preg_replace('/^ubah\s+status\s+(?:ke\s+)?[^:]*:\s*/i', '', $cleaned);

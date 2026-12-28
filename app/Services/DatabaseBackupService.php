@@ -178,6 +178,20 @@ class DatabaseBackupService
     protected function dumpWithPdo(string $outputPath): int
     {
         $pdo = DB::connection()->getPdo();
+        $timeZone = $pdo->query('SELECT @@session.time_zone')->fetchColumn();
+
+        // The file restores in UTC, so TIMESTAMP columns must be read in UTC as well.
+        $pdo->exec("SET time_zone = '+00:00'");
+
+        try {
+            return $this->writePdoDump($pdo, $outputPath);
+        } finally {
+            $pdo->exec('SET time_zone = ' . $pdo->quote((string) $timeZone));
+        }
+    }
+
+    private function writePdoDump(PDO $pdo, string $outputPath): int
+    {
         $dbName = DB::connection()->getDatabaseName();
 
         $handle = fopen($outputPath, 'w');

@@ -18,6 +18,7 @@ use App\Models\TicketTimeline;
 use App\Models\User;
 use App\Services\TelegramService;
 use App\Services\TicketFilterService;
+use App\Support\GpsCoordinates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -89,7 +90,13 @@ class TicketWebController extends Controller
         $validated = $request->validated();
         $ticketNumber = 'TKT-' . date('Ymd') . '-' . strtoupper(Str::random(5));
 
-        $ticket = DB::transaction(function () use ($validated, $ticketNumber, $user, $request) {
+        // The location belongs to the customer on the ticket, whatever the form was filled with before.
+        $customer = Customer::where('billing_node_id', $validated['billing_instance_id'])
+            ->where('no_services', $validated['no_services'])
+            ->first();
+        $gps = GpsCoordinates::normalize($customer?->latitude, $customer?->longitude);
+
+        $ticket = DB::transaction(function () use ($validated, $ticketNumber, $user, $request, $gps) {
             $ticket = Ticket::create([
                 'ticket_number' => $ticketNumber,
                 'billing_instance_id' => $validated['billing_instance_id'],
@@ -97,8 +104,8 @@ class TicketWebController extends Controller
                 'customer_name' => $validated['customer_name'],
                 'customer_phone' => $validated['customer_phone'] ?? null,
                 'customer_address' => $validated['customer_address'] ?? null,
-                'latitude' => $validated['latitude'] ?? null,
-                'longitude' => $validated['longitude'] ?? null,
+                'latitude' => $gps['latitude'] ?? null,
+                'longitude' => $gps['longitude'] ?? null,
                 'category_name' => $validated['category_name'] ?? null,
                 'problem_description' => $validated['problem_description'],
                 'technician_group_id' => $validated['technician_group_id'] ?? null,
@@ -137,7 +144,7 @@ class TicketWebController extends Controller
             ], $ticket->id);
         }
 
-        SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'ticket_created', $ticket->problem_description, $user);
+        SendTicketTelegramNotificationJob::dispatch($ticket, 'ticket_created', $ticket->problem_description, $user);
 
         return back()->with('success', "Tiket {$ticketNumber} berhasil dibuat dan disinkronkan ke billing.");
     }
@@ -183,21 +190,19 @@ class TicketWebController extends Controller
         $technician = User::with('technicianGroup')->findOrFail($request->technician_id);
         $deviceInfo = $this->getClientDeviceInfo($request);
 
-        $assignedGroupId = $request->technician_group_id ?: $technician->technician_group_id;
-        $groupName = $technician->technicianGroup?->name;
+        // A group chosen when the ticket was created stays; the group of a previous technician does not.
+        $assignedGroupId = $request->technician_group_id
+            ?: $technician->technician_group_id
+            ?: ($ticket->assigned_technician_id ? null : $ticket->technician_group_id);
+        $groupName = $assignedGroupId ? TechnicianGroup::find($assignedGroupId)?->name : null;
         $groupInfo = $groupName ? " [{$groupName}]" : '';
         $remark = "Ditugaskan ke teknisi: {$technician->name}{$groupInfo} dari {$deviceInfo}";
 
         DB::transaction(function () use ($ticket, $technician, $assignedGroupId, $user, $remark) {
-            $updateData = [
+            $ticket->update([
                 'assigned_technician_id' => $technician->id,
-            ];
-
-            if ($assignedGroupId) {
-                $updateData['technician_group_id'] = $assignedGroupId;
-            }
-
-            $ticket->update($updateData);
+                'technician_group_id'    => $assignedGroupId,
+            ]);
 
             TicketTimeline::create([
                 'ticket_id' => $ticket->id,
@@ -222,7 +227,7 @@ class TicketWebController extends Controller
             ], $ticket->id);
         }
 
-        SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'technician_assigned', $remark, $user);
+        SendTicketTelegramNotificationJob::dispatch($ticket, 'technician_assigned', $remark, $user);
 
         return back()->with('success', "Tiket berhasil ditugaskan ke Teknisi {$technician->name}.");
     }
@@ -299,7 +304,7 @@ class TicketWebController extends Controller
             ] + $coordinates, $ticket->id);
         }
 
-        SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'status_updated', $validated['remark'], $user);
+        SendTicketTelegramNotificationJob::dispatch($ticket, 'status_updated', $validated['remark'], $user);
 
         return back()->with('success', $coordinates
             ? 'Tiket selesai. Lokasi pelanggan berhasil diperbarui.'

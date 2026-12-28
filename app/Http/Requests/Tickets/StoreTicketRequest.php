@@ -19,7 +19,8 @@ class StoreTicketRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'billing_instance_id' => ['sometimes', 'required', 'exists:billing_instances,id'],
+            // The billing API identifies itself with its key; the web form has to choose.
+            'billing_instance_id' => [$this->user() ? 'required' : 'sometimes', 'exists:billing_instances,id'],
             'remote_ticket_id'    => ['nullable', 'string', 'max:100'],
             'no_services'         => ['required', 'string', 'max:100'],
             'customer_name'       => ['required', 'string', 'max:255'],

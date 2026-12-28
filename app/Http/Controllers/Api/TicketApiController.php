@@ -11,6 +11,7 @@ use App\Jobs\SendTicketTelegramNotificationJob;
 use App\Models\BillingInstance;
 use App\Models\Ticket;
 use App\Models\TicketTimeline;
+use App\Support\GpsCoordinates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -49,8 +50,9 @@ class TicketApiController extends Controller
     private function createTicket(BillingInstance $tenant, array $validated): JsonResponse
     {
         $ticketNumber = 'TKT-' . date('Ymd') . '-' . strtoupper(Str::random(5));
+        $gps = GpsCoordinates::normalize($validated['latitude'] ?? null, $validated['longitude'] ?? null);
 
-        $ticket = DB::transaction(function () use ($validated, $ticketNumber, $tenant) {
+        $ticket = DB::transaction(function () use ($validated, $ticketNumber, $tenant, $gps) {
             $ticket = Ticket::create([
                 'ticket_number'       => $ticketNumber,
                 'billing_instance_id' => $tenant->id,
@@ -59,8 +61,8 @@ class TicketApiController extends Controller
                 'customer_name'       => $validated['customer_name'],
                 'customer_phone'      => $validated['customer_phone'] ?? null,
                 'customer_address'    => $validated['customer_address'] ?? null,
-                'latitude'            => $validated['latitude'] ?? null,
-                'longitude'           => $validated['longitude'] ?? null,
+                'latitude'            => $gps['latitude'] ?? null,
+                'longitude'           => $gps['longitude'] ?? null,
                 'category_name'       => $validated['category_name'] ?? null,
                 'problem_description' => $validated['problem_description'],
                 'picture'             => $validated['picture'] ?? null,
@@ -79,8 +81,7 @@ class TicketApiController extends Controller
             return $ticket;
         });
 
-        // Dispatch Telegram Notification secara asinkron setelah response
-        SendTicketTelegramNotificationJob::dispatchAfterResponse($ticket, 'ticket_created', $ticket->problem_description, null);
+        SendTicketTelegramNotificationJob::dispatch($ticket, 'ticket_created', $ticket->problem_description, null);
 
         return $this->ticketResponse($ticket, $tenant, 'Tiket berhasil diterima di Central System', 201);
     }
@@ -126,11 +127,18 @@ class TicketApiController extends Controller
 
         $ticket = Ticket::where('billing_instance_id', $tenant->id)
             ->where(function ($q) use ($id) {
-                $q->where('id', $id)
-                  ->orWhere('ticket_number', $id)
-                  ->orWhere('remote_ticket_id', $id);
+                $q->where('ticket_number', $id)
+                  ->orWhere('remote_ticket_id', $id)
+                  ->when(ctype_digit((string) $id), fn ($q) => $q->orWhere('id', $id));
             })
             ->with(['assignedTechnician:id,name,phone', 'timelines.user:id,name,role'])
+            ->get()
+            // Billing asks with its own ticket ID, which can equal the Central ID of another ticket.
+            ->sortBy(fn (Ticket $ticket) => match ((string) $id) {
+                (string) $ticket->ticket_number    => 0,
+                (string) $ticket->remote_ticket_id => 1,
+                default                            => 2,
+            })
             ->first();
 
         if (!$ticket) {

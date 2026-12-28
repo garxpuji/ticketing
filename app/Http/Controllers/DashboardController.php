@@ -57,7 +57,8 @@ class DashboardController extends Controller
         $closedTimelineCounts = $closedTimelineQuery->groupBy(DB::raw('DATE(created_at)'))
             ->pluck('count_val', 'date_val');
 
-        $fallbackClosedQuery = Ticket::select(DB::raw('DATE(updated_at) as date_val'), DB::raw('count(*) as count_val'))
+        // Only tickets without a closing entry; updated_at also moves when an old ticket is touched later.
+        $fallbackClosedQuery = Ticket::whereDoesntHave('timelines', fn ($q) => $q->where('status', 'close'))->select(DB::raw('DATE(updated_at) as date_val'), DB::raw('count(*) as count_val'))
             ->where('status', 'close')
             ->whereBetween('updated_at', [$startDate, $endDate]);
 
@@ -89,11 +90,7 @@ class DashboardController extends Controller
             $trendLabels[] = $dayName . ' (' . $date->format('d/m') . ')';
             $trendCreated[] = (int) ($createdCounts[$dateKey] ?? 0);
 
-            $closedVal = max(
-                (int) ($closedTimelineCounts[$dateKey] ?? 0),
-                (int) ($fallbackClosedCounts[$dateKey] ?? 0)
-            );
-            $trendClosed[] = $closedVal;
+            $trendClosed[] = (int) ($closedTimelineCounts[$dateKey] ?? 0) + (int) ($fallbackClosedCounts[$dateKey] ?? 0);
         }
 
         $tenants = BillingInstance::where('is_active', true)->withCount('customers')->get();

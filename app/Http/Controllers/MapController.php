@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\UserRole;
 use App\Models\BillingInstance;
 use App\Models\Customer;
+use App\Support\GpsCoordinates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +45,11 @@ class MapController extends Controller
             'latitude',
             'longitude',
             'billing_node_id',
-        ])->get();
+        ])->get()->each(function (Customer $customer) {
+            if ($gps = GpsCoordinates::normalize($customer->latitude, $customer->longitude)) {
+                $customer->fill($gps);
+            }
+        });
 
         $totalCustomers = Customer::when($billingNodeId, fn($q) => $q->where('billing_node_id', $billingNodeId))->count();
         $markedCount = Customer::hasGpsCoordinates()

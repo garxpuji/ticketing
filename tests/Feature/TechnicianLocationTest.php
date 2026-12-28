@@ -70,7 +70,7 @@ class TechnicianLocationTest extends TestCase
         $rows = [];
         foreach ([$this->customer, $second] as $customer) {
             $rows[] = ['billing_node_id' => $customer->billing_node_id, 'remote_customer_id' => 1,
-                'name' => 'Dina Baru', 'no_services' => 'DEMO', 'latitude' => '-8', 'longitude' => null];
+                'name' => 'Dina Baru', 'no_services' => 'DEMO', 'latitude' => '-8', 'longitude' => '109'];
         }
         Customer::syncFromBilling($rows);
         $this->assertDatabaseHas('customers', ['id' => $this->customer->id, 'name' => 'Dina Baru'] + self::GPS);

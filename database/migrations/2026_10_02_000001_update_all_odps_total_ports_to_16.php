@@ -26,7 +26,7 @@ return new class extends Migration
         ]);
 
         // 3. Recalculate used_ports and status for each ODP with the new 16-port capacity
-        $odps = Odp::all();
+        $odps = Odp::withoutGlobalScopes()->get();
         foreach ($odps as $odp) {
             $cleanCode = preg_replace('/^ODP-/i', '', $odp->code_odp);
             $usedCount = Customer::where(function ($q) use ($odp, $cleanCode) {
@@ -64,7 +64,7 @@ return new class extends Migration
             'updated_at'  => now(),
         ]);
 
-        $odps = Odp::all();
+        $odps = Odp::withoutGlobalScopes()->get();
         foreach ($odps as $odp) {
             $cleanCode = preg_replace('/^ODP-/i', '', $odp->code_odp);
             $usedCount = Customer::where(function ($q) use ($odp, $cleanCode) {

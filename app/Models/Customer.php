@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Jobs\PushCustomerPortJob;
+use App\Support\GpsCoordinates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,9 @@ class Customer extends Model
 
     public static function syncFromBilling(array $rows): void
     {
+        $rows = array_map(fn (array $row) => (GpsCoordinates::normalize($row['latitude'] ?? null, $row['longitude'] ?? null)
+            ?? ['latitude' => null, 'longitude' => null]) + $row, $rows);
+
         // Coordinates verified in Central and port changes not yet pushed to billing win over billing data.
         $connection = static::query()->getConnection();
         $incoming = match ($connection->getDriverName()) {

@@ -264,6 +264,8 @@ class OdpController extends Controller
             $photoPath = $this->storePhoto($request->file('photo'), $normalizedCode);
         }
 
+        Odp::onlyTrashed()->where('code_odp', $normalizedCode)->forceDelete();
+
         $odp = Odp::create([
             'code_odp'        => $normalizedCode,
             'name'            => !empty($validated['name']) ? trim($validated['name']) : ('ODP ' . $clean),
@@ -402,6 +404,7 @@ class OdpController extends Controller
         ];
 
         DB::transaction(function () use ($odp, $updateData, $oldCode, $newCode) {
+            Odp::onlyTrashed()->where('code_odp', $newCode)->forceDelete();
             $odp->update($updateData);
 
             if ($newCode !== $oldCode) {
@@ -465,11 +468,16 @@ class OdpController extends Controller
 
         $odp = Odp::findOrFail($id);
 
+        if ($attached = $odp->attachedCustomers()->count()) {
+            return back()->with('error', "ODP [{$odp->code_odp}] masih dipakai {$attached} pelanggan. Pindahkan atau lepas pelanggannya dulu.");
+        }
+
         if ($odp->photo_path && Storage::disk('public')->exists($odp->photo_path)) {
             Storage::disk('public')->delete($odp->photo_path);
         }
 
         $code = $odp->code_odp;
+        $odp->update(['photo_path' => null]);
         $odp->delete();
 
         return redirect()->route('odp.index')->with('success', 'ODP [' . $code . '] berhasil dihapus dari database.');
@@ -565,12 +573,12 @@ class OdpController extends Controller
         $customer = Customer::findOrFail($validated['customer_id']);
 
         return DB::transaction(function () use ($odp, $customer, $portNumber) {
-            $previousCustomer = Customer::where('odp_name', $odp->code_odp)
+            // A conflicting port holds several customers; all of them make room.
+            Customer::where('odp_name', $odp->code_odp)
                 ->where('port_number', $portNumber)
                 ->where('id', '!=', $customer->id)
-                ->first();
-
-            $previousCustomer?->movePort($odp->code_odp, null);
+                ->get()
+                ->each(fn (Customer $previous) => $previous->movePort($odp->code_odp, null));
 
             $previousOdp = $customer->odp_name !== $odp->code_odp ? $customer->odp : null;
             $customer->movePort($odp->code_odp, $portNumber);

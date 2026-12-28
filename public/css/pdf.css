@@ -129,6 +129,3 @@ body {
     color: #4a5568;
     padding-top: 4px;
 }
-
-.page-number { float: right; }
-.page-number::after { content: counter(page); }
