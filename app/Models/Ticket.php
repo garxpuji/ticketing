@@ -84,7 +84,10 @@ class Ticket extends Model
             if ($closeTimeline && !empty($closeTimeline->remark)) {
                 return $this->cleanActionRemark($closeTimeline->remark);
             }
-            $processTimeline = $this->timelines->where('status', TicketStatus::Process->value)->sortByDesc('created_at')->first();
+            // Assigning a technician is logged under the current status, but says nothing about the work done.
+            $processTimeline = $this->timelines->where('status', TicketStatus::Process->value)
+                ->reject(fn (TicketTimeline $timeline) => str_starts_with((string) $timeline->remark, 'Ditugaskan ke teknisi:'))
+                ->sortByDesc('created_at')->first();
             if ($processTimeline && !empty($processTimeline->remark)) {
                 return $this->cleanActionRemark($processTimeline->remark);
             }

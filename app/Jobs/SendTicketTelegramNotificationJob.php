@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -33,6 +34,7 @@ class SendTicketTelegramNotificationJob implements ShouldQueue
      * Without a destination this fans out one job per chat, so a retry never repeats a message that arrived.
      *
      * @param array{chat_id: string, topic_id: ?string, source: string}|null $destination
+     * @param array{at: string, ticket: array<string, mixed>}|null $snapshot the ticket as it was when the event happened
      */
     public function __construct(
         public Ticket $ticket,
@@ -40,10 +42,13 @@ class SendTicketTelegramNotificationJob implements ShouldQueue
         public ?string $remark = null,
         public ?User $actor = null,
         public ?array $destination = null,
-        public ?string $status = null
+        public ?array $snapshot = null
     ) {
         // The ticket may have moved on by the time the worker sends this.
-        $this->status ??= $ticket->status;
+        $this->snapshot ??= [
+            'at'     => now()->toIso8601String(),
+            'ticket' => $ticket->only(['status', 'assigned_technician_id', 'technician_group_id']),
+        ];
     }
 
     public function handle(TelegramService $telegramService): void
@@ -52,14 +57,16 @@ class SendTicketTelegramNotificationJob implements ShouldQueue
             return;
         }
 
+        $ticket = $this->ticket->withoutRelations()->forceFill($this->snapshot['ticket'] ?? []);
+
         if ($this->destination === null) {
-            foreach ($telegramService->resolveDestinations($this->ticket) as $destination) {
-                self::dispatch($this->ticket, $this->event, $this->remark, $this->actor, $destination, $this->status);
+            foreach ($telegramService->resolveDestinations($ticket) as $destination) {
+                self::dispatch($this->ticket, $this->event, $this->remark, $this->actor, $destination, $this->snapshot);
             }
             return;
         }
 
-        if (!$telegramService->sendTicketNotification($this->ticket, $this->event, $this->remark ?? '', $this->actor, [$this->destination], $this->status)) {
+        if (!$telegramService->sendTicketNotification($ticket, $this->event, $this->remark ?? '', $this->actor, [$this->destination], Carbon::parse($this->snapshot['at'] ?? 'now'))) {
             throw new \RuntimeException("Notifikasi Telegram ke {$this->destination['source']} gagal terkirim.");
         }
     }

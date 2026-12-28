@@ -9,6 +9,7 @@ use App\Support\GpsCoordinates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class MapController extends Controller
 {
@@ -148,6 +149,11 @@ class MapController extends Controller
             'latitude'  => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
         ]);
+
+        // 0,0 means "no location"; saving it would lock out the real one from billing.
+        if (!GpsCoordinates::normalize($request->latitude, $request->longitude)) {
+            throw ValidationException::withMessages(['latitude' => 'Titik koordinat tidak valid. Pilih lokasi pelanggan di peta.']);
+        }
 
         $customer = Customer::findOrFail($id);
         // gps_verified_at keeps the next billing sync from overwriting this location.

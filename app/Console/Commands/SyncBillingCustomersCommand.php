@@ -16,7 +16,7 @@ use App\Support\GpsCoordinates;
 
 class SyncBillingCustomersCommand extends Command
 {
-    protected $signature = 'sync:billing-customers {tenant_code? : Tenant code (e.g. BILL-001)} {--all : Sync all active billing instances} {--fresh : Delete existing customers before syncing}';
+    protected $signature = 'sync:billing-customers {tenant_code? : Tenant code (e.g. BILL-001)} {--all : Sync all active billing instances} {--fresh : Delete existing customers before syncing, except those with a location or port set in Central}';
 
     protected $description = 'Sinkronisasi data pelanggan dari server billing CodeIgniter 3 via RESTful API ke Central Ticket System';
 
@@ -305,7 +305,7 @@ class SyncBillingCustomersCommand extends Command
     {
         DB::transaction(function () use ($tenant, $rows, $portsBefore) {
             $current = Customer::where('billing_node_id', $tenant->id)->lockForUpdate()
-                ->get(['id', 'remote_customer_id', 'odp_name', 'port_number', 'ip_address'])
+                ->get(['id', 'remote_customer_id', 'odp_name', 'port_number', 'ip_address', 'gps_verified_at', 'port_changed_at'])
                 ->toBase()
                 ->keyBy('remote_customer_id');
 
@@ -326,7 +326,12 @@ class SyncBillingCustomersCommand extends Command
             unset($row);
 
             $fresh = $this->option('fresh');
-            $obsolete = $fresh ? $current : $current->except(array_column($rows, 'remote_customer_id'));
+            $kept = $current->only(array_column($rows, 'remote_customer_id'));
+            if ($fresh) {
+                // Locations and ports set in Central exist nowhere else, so even --fresh keeps these customers.
+                $kept = $kept->filter(fn (Customer $customer) => $customer->gps_verified_at || $customer->port_changed_at);
+            }
+            $obsolete = $current->diffKeys($kept);
             foreach ($obsolete->pluck('id')->chunk(1000) as $ids) {
                 Customer::whereKey($ids)->delete();
             }
@@ -356,31 +361,19 @@ class SyncBillingCustomersCommand extends Command
                 ->where('customer.no_port_odp', '!=', 0)
                 ->select([
                     'customer.customer_id',
-                    'customer.id_odp',
                     'customer.no_port_odp',
                     'm_odp.code_odp as odp_code',
                 ])
                 ->get();
 
             if ($portRows->isNotEmpty()) {
-                $allOdps = Odp::all()->keyBy('code_odp');
-                $allOdpsById = Odp::all()->keyBy('id');
-
                 $updatedCount = 0;
                 foreach ($portRows as $row) {
-                    $rawOdp = (string) ($row->odp_code ?? '');
-                    $base = explode('-', $rawOdp)[0];
-
-                    $odp = $allOdps->get($rawOdp)
-                        ?? $allOdps->get('ODP-' . $rawOdp)
-                        ?? $allOdps->get('ODP-' . $base)
-                        ?? $allOdpsById->get((int) $row->id_odp);
-
                     $updateData = [
                         'port_number' => (int) $row->no_port_odp,
                     ];
-                    if ($odp) {
-                        $updateData['odp_name'] = $odp->code_odp;
+                    if (filled($row->odp_code)) {
+                        $updateData['odp_name'] = Odp::normalizeCode((string) $row->odp_code);
                     }
 
                     // Skip customers whose port changed here while billing was being read.

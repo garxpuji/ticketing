@@ -30,9 +30,11 @@ class Odp extends Model
         'address',
         'notes',
         'created_by',
+        'edited_at',
     ];
 
     protected $casts = [
+        'edited_at'       => 'datetime',
         'created_by'      => 'integer',
         'total_ports'     => 'integer',
         'used_ports'      => 'integer',
@@ -139,7 +141,10 @@ class Odp extends Model
         $ports = [];
         $total = max(1, (int) $this->total_ports);
 
-        for ($i = 1; $i <= $total; $i++) {
+        // Billing can hold ports above the capacity; they stay visible so the customer can be detached.
+        $numbers = collect(range(1, $total))->merge($byPort->keys())->unique()->sort();
+
+        foreach ($numbers as $i) {
             $portCustomers = $byPort->get($i, collect());
             $cust = $portCustomers->first();
             $isConflict = $portCustomers->count() > 1;
@@ -148,6 +153,7 @@ class Odp extends Model
                 'port_number' => $i,
                 'status'      => $cust ? 'occupied' : 'available',
                 'is_conflict' => $isConflict,
+                'over_capacity' => $i < 1 || $i > $total,
                 'customer'    => $cust ? [
                     'id'           => $cust->id,
                     'no_services'  => $cust->no_services,

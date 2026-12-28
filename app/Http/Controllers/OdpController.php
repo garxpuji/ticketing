@@ -263,6 +263,7 @@ class OdpController extends Controller
             'address'         => $validated['address'] ?? null,
             'notes'           => $validated['notes'] ?? null,
             'created_by'      => $user->id,
+            'edited_at'       => now(),
         ]);
         $odp->refreshPortUsage();
 
@@ -390,6 +391,8 @@ class OdpController extends Controller
             // An empty string means cleared on purpose; null lets a sync fill in the note from billing.
             'notes'           => $validated['notes'] ?? ($odp->notes === null ? null : ''),
             'code_odp'        => $newCode,
+            // From here on Central wins over billing for this ODP.
+            'edited_at'       => now(),
         ];
 
         DB::transaction(function () use ($odp, $updateData, $oldCode, $newCode) {

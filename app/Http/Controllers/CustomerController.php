@@ -327,6 +327,7 @@ class CustomerController extends Controller
         // The target always comes from billing, never from the request.
         $rawIp = null;
         $liveSession = null;
+        $routerUnchecked = false;
 
         $billing = $customer->billingNode;
         if ($billing && !empty($billing->domain_url)) {
@@ -337,6 +338,8 @@ class CustomerController extends Controller
                 if ($resp->successful() && $resp->json('status')) {
                     $netData = $resp->json('data');
                     $liveSession = $netData;
+                    // Billing answers null when it could not ask the router, which says nothing about the customer.
+                    $routerUnchecked = is_array($netData) && array_key_exists('is_online', $netData) && $netData['is_online'] === null;
 
                     if (!empty($netData['ip_address']) && filter_var($netData['ip_address'], FILTER_VALIDATE_IP)) {
                         $rawIp = $netData['ip_address'];
@@ -373,7 +376,9 @@ class CustomerController extends Controller
             return response()->json([
                 'success' => false,
                 'status'  => 'error',
-                'message' => 'Alamat IP pelanggan tidak ditemukan dari sesi aktif MikroTik maupun database.',
+                'message' => $routerUnchecked
+                    ? 'Billing tidak bisa memeriksa router MikroTik pelanggan ini (tidak terjangkau atau belum diatur), dan IP terakhirnya belum tercatat.'
+                    : 'Alamat IP pelanggan tidak ditemukan dari sesi aktif MikroTik maupun database.',
             ], 422);
         }
 

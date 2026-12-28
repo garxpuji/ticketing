@@ -433,7 +433,8 @@ class Central extends CI_Controller
             'mode_user'       => $modeUser ?: 'PPPOE',
             'router_id'       => $customer['router'],
             'router_alias'    => $router['alias'] ?? '-',
-            'is_online'       => false,
+            // null = tidak bisa diperiksa (router tidak terjangkau atau belum diatur), false = sesi memang offline
+            'is_online'       => null,
             'ip_address'      => null,
             'uptime'          => null,
             'caller_id'       => null,
@@ -460,6 +461,8 @@ class Central extends CI_Controller
                 );
 
                 if ($connected) {
+                    $networkInfo['is_online'] = false;
+
                     // 1. Cek Sesi PPPoE
                     if ($modeUser === 'PPPOE' || empty($modeUser)) {
                         $active = @$api->comm('/ppp/active/print', ['?name' => $userMikrotik]);

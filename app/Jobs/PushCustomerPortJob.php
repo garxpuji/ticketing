@@ -79,7 +79,7 @@ class PushCustomerPortJob implements ShouldQueue
             'latitude'    => $odp?->latitude,
             'longitude'   => $odp?->longitude,
             'total_ports' => $odp?->total_ports,
-            'notes'       => $odp?->notes ?? $odp?->name,
+            'notes'       => $odp?->notes ?: null,
         ]);
 
         // Billing still runs an older Central.php: retrying is pointless, the next sync pushes again.
@@ -111,7 +111,7 @@ class PushCustomerPortJob implements ShouldQueue
                     'latitude'   => $odp?->latitude,
                     'longitude'  => $odp?->longitude,
                     'total_port' => $odp?->total_ports ?? 16,
-                    'remark'     => $odp?->notes ?? $odp?->name,
+                    'remark'     => $odp?->notes ?: '-',
                     'created'    => time(),
                     'create_by'  => 0,
                 ], 'id_odp');

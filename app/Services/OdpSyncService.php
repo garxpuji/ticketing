@@ -50,6 +50,24 @@ class OdpSyncService
             ->each(fn ($codes) => Odp::whereIn('code_odp', $codes)->forceDelete());
     }
 
+    // Billing only replaces the generated default name, never one that was typed in Central.
+    private function odpName(?Odp $existing, string $code, ?string $fromBilling): ?string
+    {
+        $default = 'ODP ' . $code;
+
+        return $existing && ($existing->edited_at || !in_array($existing->name, [null, '', $default], true))
+            ? $existing->name
+            : (trim((string) $fromBilling) ?: $default);
+    }
+
+    // Billing only raises the default capacity of an ODP that nobody has edited in Central.
+    private function totalPorts(?Odp $existing, int $fromBilling): int
+    {
+        return $existing && ($existing->edited_at || $existing->total_ports !== 16 || $fromBilling < 16)
+            ? $existing->total_ports
+            : ($fromBilling > 0 ? $fromBilling : 16);
+    }
+
     protected function syncFromDirectDatabase(BillingInstance $tenant, Connection $conn, bool $fresh, ?callable $onProgress): int
     {
         $hasTable = false;
@@ -73,19 +91,6 @@ class OdpSyncService
         if ($fresh) {
             $this->clearOdpsOf($tenant);
         }
-
-        // Preload global surveyed coordinates to inherit if remote ODP has no GPS
-        $surveyedCoords = Odp::whereNotNull('latitude')
-            ->where('latitude', '!=', '')
-            ->where('latitude', '!=', '0')
-            ->pluck('longitude', 'code_odp')
-            ->toArray();
-
-        $surveyedLats = Odp::whereNotNull('latitude')
-            ->where('latitude', '!=', '')
-            ->where('latitude', '!=', '0')
-            ->pluck('latitude', 'code_odp')
-            ->toArray();
 
         // Deduplicate remote rows by normalized code (handling duplicates in remote m_odp)
         $grouped = [];
@@ -126,18 +131,12 @@ class OdpSyncService
 
             $existing = $existingOdps->get($normalizedCode);
 
-            // Coordinates: Remote > Existing record > Global surveyed > Customer sample
-            ['latitude' => $lat, 'longitude' => $lng] = GpsCoordinates::normalize($row->latitude ?? null, $row->longitude ?? null)
-                ?? ['latitude' => null, 'longitude' => null];
-
-            if ((empty($lat) || empty($lng)) && $existing && !empty($existing->latitude) && $existing->latitude !== '0') {
-                $lat = $existing->latitude;
-                $lng = $existing->longitude;
-            }
-
-            if (empty($lat) || empty($lng)) {
-                $lat = $surveyedLats[$normalizedCode] ?? null;
-                $lng = $surveyedCoords[$normalizedCode] ?? null;
+            // Coordinates: Central > billing > customer sample
+            if ((float) $existing?->latitude != 0) {
+                [$lat, $lng] = [$existing->latitude, $existing->longitude];
+            } else {
+                ['latitude' => $lat, 'longitude' => $lng] = GpsCoordinates::normalize($row->latitude ?? null, $row->longitude ?? null)
+                    ?? ['latitude' => null, 'longitude' => null];
             }
 
             if (empty($lat) || empty($lng)) {
@@ -160,9 +159,6 @@ class OdpSyncService
             $photoPath = $existing?->photo_path
                 ?: (!empty($row->document) && $row->document !== '-' ? trim($row->document) : null);
 
-            $totalPorts = !empty($row->total_port) ? (int)$row->total_port : ($existing?->total_ports ?? 16);
-            if ($totalPorts < 1) $totalPorts = 16;
-
             $notesParts = [];
             if (!empty($row->remark) && trim($row->remark) !== '-') {
                 $notesParts[] = trim($row->remark);
@@ -183,10 +179,10 @@ class OdpSyncService
                     'code_odp' => $normalizedCode,
                 ],
                 [
-                    'name'        => $row->name ?? ('ODP ' . $clean),
+                    'name'        => $this->odpName($existing, $clean, $row->name ?? null),
                     'latitude'    => $lat,
                     'longitude'   => $lng,
-                    'total_ports' => $totalPorts,
+                    'total_ports' => $this->totalPorts($existing, (int) ($row->total_port ?? 0)),
                     'status'      => $existing?->status ?? 'active',
                     'photo_path'  => $photoPath,
                     'notes'       => $notes,
@@ -263,22 +259,24 @@ class OdpSyncService
 
                         $defaultUserId = User::where('role', 'admin')->value('id') ?? User::first()?->id ?? null;
 
-                        Odp::updateOrCreate(
+                        $odp = Odp::updateOrCreate(
                             [
                                 'code_odp' => $normalizedCode,
                             ],
                             [
-                                'name'        => $odpItem['name'] ?? ($existingOdp?->name ?? ('ODP ' . $clean)),
+                                'name'        => $this->odpName($existingOdp, $clean, $odpItem['name'] ?? null),
                                 'latitude'    => $finalLat,
                                 'longitude'   => $finalLng,
-                                // Billing often sends a too small default, so it can raise but never lower a known capacity.
-                                'total_ports' => $totalPorts > 16 ? $totalPorts : ($existingOdp?->total_ports ?? 16),
+                                // Billing often sends a too small default, so a new ODP starts with at least 16.
+                                'total_ports' => $this->totalPorts($existingOdp, max(16, $totalPorts)),
+                                'status'      => $existingOdp?->status ?? 'active',
                                 'photo_path'  => $finalPhoto,
-                                'address'     => $odpItem['address'] ?? ($existingOdp?->address ?? null),
+                                'address'     => $existingOdp?->edited_at ? $existingOdp->address : ($existingOdp?->address ?? $odpItem['address'] ?? null),
                                 'notes'       => $finalNotes,
                                 'created_by'  => $existingOdp?->created_by ?? $defaultUserId,
                             ]
                         );
+                        $odp->refreshPortUsage();
                         $count++;
                     }
 

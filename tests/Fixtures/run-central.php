@@ -2,7 +2,8 @@
 
 /**
  * Runs one endpoint of docs/Central.php outside CodeIgniter, against a SQLite file.
- * Usage: php run-central.php <sqlite file> <method> <json body>
+ * Usage: php run-central.php <sqlite file> <method> <json body> [method arguments]
+ * The MikroTik router answers without any session when ROUTER=up, and is unreachable otherwise.
  */
 error_reporting(E_ALL & ~E_DEPRECATED);
 define('BASEPATH', '/');
@@ -115,7 +116,17 @@ class CI_Controller
 function config_item() { return 'rahasia'; }
 $_SERVER['HTTP_X_API_KEY'] = 'rahasia';
 
+define('APPPATH', '/');
+
+class Mikweb
+{
+    public $timeout;
+    public function connect() { return getenv('ROUTER') === 'up'; }
+    public function comm() { return []; }
+    public function disconnect() {}
+}
+
 require dirname(__DIR__, 2) . '/docs/Central.php';
 $central = new Central;
-$central->$method();
+$central->$method(...array_slice($argv, 4));
 echo json_encode(['code' => $central->output->code, 'body' => json_decode($central->output->body, true)]);

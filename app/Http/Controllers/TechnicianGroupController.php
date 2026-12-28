@@ -75,7 +75,7 @@ class TechnicianGroupController extends Controller implements HasMiddleware
             'is_active'         => ['nullable', 'boolean'],
         ]);
 
-        $validated['is_active'] = $request->boolean('is_active', true);
+        $validated['is_active'] = $request->boolean('is_active');
         $validated['code'] = strtoupper(trim($validated['code']));
 
         TechnicianGroup::create($validated);

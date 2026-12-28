@@ -280,7 +280,7 @@
                 <label for="create_user_group" class="block text-xs font-semibold mb-1.5">Grup teknisi</label>
                 <select id="create_user_group" name="technician_group_id" class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
                     <option value="">Belum masuk grup</option>
-                    @foreach($technicianGroups as $tg)
+                    @foreach($technicianGroups->where('is_active', true) as $tg)
                     <option value="{{ $tg->id }}">{{ $tg->name }} ({{ $tg->code }})</option>
                     @endforeach
                 </select>
@@ -343,7 +343,7 @@
                 <select name="technician_group_id" id="edit_technician_group_id" class="w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 gn-input text-xs">
                     <option value="">Belum masuk grup</option>
                     @foreach($technicianGroups as $tg)
-                    <option value="{{ $tg->id }}">{{ $tg->name }} ({{ $tg->code }})</option>
+                    <option value="{{ $tg->id }}">{{ $tg->name }} ({{ $tg->code }}){{ $tg->is_active ? '' : ' - nonaktif' }}</option>
                     @endforeach
                 </select>
             </div>

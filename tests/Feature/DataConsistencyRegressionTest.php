@@ -17,14 +17,17 @@ use App\Services\TelegramService;
 use App\Support\GpsCoordinates;
 use App\Support\PingResult;
 use Illuminate\Console\OutputStyle;
+use Illuminate\Database\SQLiteConnection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 class DataConsistencyRegressionTest extends TestCase
@@ -562,5 +565,290 @@ class DataConsistencyRegressionTest extends TestCase
 
         $this->assertStringEndsWith('Edge 140.0.0.0', TicketTimeline::sole()->remark);
         $this->assertSame('cek', $ticket->cleanActionRemark(TicketTimeline::sole()->remark));
+    }
+
+    /** A billing database holding only the columns the direct sync reads. */
+    private function billingDatabase(array $odps, array $customers = []): SQLiteConnection
+    {
+        $connection = new class(new PDO('sqlite::memory:')) extends SQLiteConnection {
+            public function select($query, $bindings = [], $useReadPdo = true, array $fetchUsing = [])
+            {
+                return $query === 'SHOW TABLES' ? [(object) ['table' => 'm_odp']] : parent::select($query, $bindings, $useReadPdo, $fetchUsing);
+            }
+        };
+        $connection->statement('CREATE TABLE m_odp (id_odp, code_odp, latitude, longitude, total_port, remark, document, color_tube_fo, no_pole, created, create_by)');
+        $connection->statement('CREATE TABLE customer (customer_id, id_odp, no_port_odp)');
+        $connection->table('m_odp')->insert($odps);
+        $connection->table('customer')->insert($customers);
+
+        return $connection;
+    }
+
+    public function test_unreachable_router_is_not_reported_as_an_offline_customer(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'ci3');
+        $pdo = new PDO("sqlite:$file", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $pdo->exec("CREATE TABLE customer (customer_id, no_services, name, router INTEGER, user_mikrotik, mode_user);
+            CREATE TABLE router (id INTEGER, alias, ip_address, username, password, port);
+            INSERT INTO customer VALUES (1, '101', 'Budi', 1, 'budi', 'PPPOE');
+            INSERT INTO router VALUES (1, 'POS1', '10.0.0.1', 'a', 'b', 8728);");
+        $pdo = null;
+        $network = fn (string $router) => json_decode((new Process(
+            [PHP_BINARY, base_path('tests/Fixtures/run-central.php'), $file, 'customer_network', '{}', '101'],
+            null, ['CENTRAL_API_KEY' => false, 'ROUTER' => $router]
+        ))->mustRun()->getOutput(), true)['body'];
+
+        try {
+            [$up, $down] = [$network('up'), $network('down')];
+        } finally {
+            unlink($file);
+        }
+        $this->assertFalse($up['data']['is_online']);
+        $this->assertNull($down['data']['is_online']);
+
+        Http::fakeSequence('*/central/customer_network/*')->push($up)->push($down)->push($down);
+        $customer = $this->customer(1, ['ip_address' => '127.0.0.1']);
+        $this->loginAs('technician');
+        $ping = fn () => $this->postJson("/customers/{$customer->id}/ping");
+
+        $ping()->assertOk()->assertJsonPath('status', 'offline_mikrotik');
+        $ping()->assertOk()->assertJsonPath('success', true)->assertJsonPath('customer.ip_address', '127.0.0.1')->assertJsonPath('session.is_online', null);
+
+        $customer->update(['ip_address' => null]);
+        $this->assertStringContainsString('router MikroTik', $ping()->assertUnprocessable()->json('message'));
+    }
+
+    public function test_direct_sync_never_guesses_the_odp(): void
+    {
+        $guesses = [$this->odp('ODP-X9'), $this->odp('ODP-A1')];
+        $customers = [
+            $this->customer(1, ['odp_name' => 'ODP-CBG-05', 'port_number' => 3]),
+            $this->customer(2, ['odp_name' => 'ODP-A1-2', 'port_number' => 4]),
+            $this->customer(3, ['odp_name' => 'ODP-LAMA', 'port_number' => 5]),
+        ];
+        $tenant = new class extends BillingInstance {
+            public ?SQLiteConnection $fake = null;
+            protected $table = 'billing_instances';
+            public function getDatabaseConnection() { return $this->fake; }
+        };
+        $tenant = $tenant->newQuery()->find($this->billing->id);
+        $tenant->fake = $this->billingDatabase(
+            [['id_odp' => $guesses[0]->id, 'code_odp' => 'CBG-05'], ['id_odp' => 50, 'code_odp' => 'A1-2'], ['id_odp' => 51, 'code_odp' => 'B7-C2']],
+            [['customer_id' => 1, 'id_odp' => $guesses[0]->id, 'no_port_odp' => 6], ['customer_id' => 2, 'id_odp' => 50, 'no_port_odp' => 7], ['customer_id' => 3, 'id_odp' => 51, 'no_port_odp' => 8]]
+        );
+        $command = app(SyncBillingCustomersCommand::class);
+        $command->setOutput(new OutputStyle(new ArrayInput([]), new NullOutput()));
+        (new ReflectionMethod($command, 'enrichPortsFromDirectDatabase'))->invoke($command, $tenant);
+
+        $this->assertSame(
+            [['ODP-CBG-05', 6], ['ODP-A1-2', 7], ['ODP-B7', 8]],
+            array_map(fn (Customer $customer) => array_values($customer->fresh()->only(['odp_name', 'port_number'])), $customers)
+        );
+    }
+
+    public function test_odp_data_of_central_wins_over_billing(): void
+    {
+        Http::fake([
+            '*/central/odp_sync' => Http::response([], 404),
+            '*/central/odps' => Http::response(['data' => [
+                ['code' => 'A1', 'name' => 'Nama billing', 'address' => 'Alamat billing', 'total_ports' => 24],
+                ['code' => 'A2', 'total_ports' => 24],
+                ['code' => 'A3', 'name' => 'Depan Balai Desa', 'total_ports' => 24],
+            ]]),
+        ]);
+        $this->loginAs('operator');
+        $form = ['latitude' => -6.1, 'longitude' => 107.1, 'status' => 'active'];
+        $this->post('/maps/odp', $form + ['code_odp' => 'A1', 'name' => 'Depan Masjid', 'total_ports' => 32])->assertSessionHas('success');
+        // 16 is also the default, so only the edit itself tells that it was chosen on purpose.
+        $this->post('/maps/odp/' . $this->odp('ODP-A2')->id, $form + ['code_odp' => 'ODP-A2', 'name' => 'Pos 2', 'total_ports' => 16])->assertSessionHas('success');
+        $this->odp('ODP-A3', ['name' => 'ODP A3']);
+
+        $this->assertSame(3, app(OdpSyncService::class)->syncTenant($this->billing));
+        $odps = Odp::all()->keyBy('code_odp')->map(fn (Odp $odp) => [$odp->name, $odp->total_ports, $odp->address]);
+        $this->assertSame(['Depan Masjid', 32, null], $odps['ODP-A1']);
+        $this->assertSame(['Pos 2', 16, null], $odps['ODP-A2']);
+        $this->assertSame(['Depan Balai Desa', 24, null], $odps['ODP-A3']);
+
+        $connection = $this->billingDatabase([
+            ['code_odp' => 'A1', 'total_port' => 8, 'latitude' => '-6.9', 'longitude' => '107.9'],
+            ['code_odp' => 'NEW', 'total_port' => 8, 'latitude' => '-6.9', 'longitude' => '107.9'],
+        ]);
+        (new ReflectionMethod(OdpSyncService::class, 'syncFromDirectDatabase'))->invoke(app(OdpSyncService::class), $this->billing, $connection, false, null);
+        $odps = Odp::all()->keyBy('code_odp')->map(fn (Odp $odp) => [$odp->name, $odp->total_ports, $odp->latitude]);
+        $this->assertSame(['Depan Masjid', 32, '-6.1'], $odps['ODP-A1']);
+        $this->assertSame(['ODP NEW', 8, '-6.9'], $odps['ODP-NEW']);
+    }
+
+    public function test_customers_above_the_odp_capacity_can_be_seen_and_detached(): void
+    {
+        Queue::fake();
+        $odp = $this->odp('ODP-A1');
+        $customer = $this->customer(1, ['odp_name' => 'ODP-A1', 'port_number' => 20]);
+        $this->loginAs('operator');
+
+        $ports = collect($this->getJson("/maps/odp/{$odp->id}/ports")->assertOk()->json('ports'));
+        $this->assertSame([...range(1, 16), 20], $ports->pluck('port_number')->all());
+        $this->assertSame([20], $ports->where('over_capacity', true)->pluck('port_number')->values()->all());
+        $this->assertSame($customer->id, $ports->last()['customer']['id']);
+
+        $this->postJson("/maps/odp/{$odp->id}/detach-port", ['port_number' => 20, 'customer_id' => $customer->id])->assertOk();
+        $this->assertCount(16, $this->getJson("/maps/odp/{$odp->id}/ports")->json('ports'));
+    }
+
+    public function test_odp_sync_from_the_page_recounts_ports(): void
+    {
+        Http::fake(['*/central/odps' => Http::response(['data' => [['code' => 'BARU', 'total_ports' => 16], ['code' => 'A1', 'total_ports' => 24]]])]);
+        $odp = $this->odp('ODP-A1', ['name' => 'ODP A1']);
+        foreach (range(1, 16) as $port) {
+            $this->customer($port, ['odp_name' => 'ODP-A1', 'port_number' => $port]);
+        }
+        $this->customer(17, ['odp_name' => 'ODP-BARU', 'port_number' => 1]);
+        $odp->refreshPortUsage();
+        $this->assertSame('full', $odp->status);
+
+        $this->loginAs('operator');
+        $this->postJson('/maps/odp/sync', ['billing_node_id' => $this->billing->id])->assertOk();
+
+        $this->assertSame([16, 24, 'active'], array_values($odp->fresh()->only(['used_ports', 'total_ports', 'status'])));
+        $this->assertSame([1, 'active'], array_values(Odp::firstWhere('code_odp', 'ODP-BARU')->only(['used_ports', 'status'])));
+    }
+
+    public function test_odp_name_is_not_sent_to_billing_as_a_note(): void
+    {
+        $odp = $this->odp('ODP-A1', ['name' => 'ODP A1']);
+        $customer = $this->customer(1);
+        Http::fake(['*/central/customer_port' => Http::response(['status' => true])]);
+        $this->loginAs('operator');
+        $this->postJson("/maps/odp/{$odp->id}/assign-port", ['customer_id' => $customer->id, 'port_number' => 1])->assertOk();
+        Http::assertSent(fn ($request) => $request['code_odp'] === 'ODP-A1' && $request['notes'] === null);
+
+        $connection = $this->billingDatabase([]);
+        (new ReflectionMethod(PushCustomerPortJob::class, 'pushToDatabase'))->invoke(new PushCustomerPortJob($customer->id), $connection, $customer->fresh(), $odp);
+        $this->assertSame('-', $connection->table('m_odp')->value('remark'));
+    }
+
+    public function test_fresh_customer_sync_keeps_what_was_set_in_central(): void
+    {
+        $verified = $this->customer(1, ['latitude' => '-6.5', 'longitude' => '107.5']);
+        $verified->forceFill(['gps_verified_at' => now()])->save();
+        $moved = $this->customer(2, ['odp_name' => 'ODP-A1', 'port_number' => 4]);
+        $moved->forceFill(['port_changed_at' => now()])->save();
+        $plain = $this->customer(3);
+        $gone = $this->customer(4);
+        $gone->forceFill(['gps_verified_at' => now()])->save();
+        $gps = ['latitude' => '-6.9', 'longitude' => '107.9'];
+        Http::fake([
+            '*/central/customers' => Http::response(['data' => [
+                $this->billingRow($verified, $gps), $this->billingRow($moved, ['odp_name' => 'B1', 'no_port_odp' => 9]), $this->billingRow($plain, $gps),
+            ]]),
+            '*' => Http::response([], 404),
+        ]);
+
+        $this->artisan('sync:billing-customers', ['tenant_code' => 'BILL-A', '--fresh' => true])->assertSuccessful();
+
+        $this->assertSame('-6.5', $verified->fresh()->latitude);
+        $this->assertSame(['ODP-A1', 4], array_values($moved->fresh()->only(['odp_name', 'port_number'])));
+        $this->assertNull($plain->fresh());
+        $this->assertSame('-6.9', Customer::firstWhere('remote_customer_id', 3)->latitude);
+        $this->assertSame(3, Customer::count());
+    }
+
+    public function test_api_accepts_numbers_for_text_fields(): void
+    {
+        Queue::fake();
+        $key = ['X-API-KEY' => 'kunci-BILL-A'];
+        $ticket = ['remote_ticket_id' => 512, 'no_services' => 101, 'customer_name' => 'P', 'customer_phone' => 62812, 'problem_description' => 'LOS'];
+
+        $this->postJson('/api/v1/tickets', $ticket, $key)->assertCreated();
+        $this->postJson('/api/v1/tickets', $ticket, $key)->assertOk();
+        $this->assertSame(['512', '101', '62812'], array_values(Ticket::sole()->only(['remote_ticket_id', 'no_services', 'customer_phone'])));
+
+        $customer = ['remote_customer_id' => 1, 'no_services' => 101, 'name' => 'A', 'phone' => 62812];
+        $this->postJson('/api/v1/sync-customer', $customer, $key)->assertOk();
+        $this->postJson('/api/v1/sync-customer', [$customer, ['remote_customer_id' => 2, 'no_services' => 102] + $customer], $key)->assertOk();
+        $this->assertSame(['101', '102'], Customer::orderBy('id')->pluck('no_services')->all());
+    }
+
+    public function test_api_ticket_uses_the_location_known_in_central(): void
+    {
+        Queue::fake();
+        $customer = $this->customer(1, ['latitude' => '-6.5', 'longitude' => '107.5']);
+        $send = function (array $gps = []) {
+            $this->postJson('/api/v1/tickets', $gps + ['no_services' => '101', 'customer_name' => 'P', 'problem_description' => 'LOS'], ['X-API-KEY' => 'kunci-BILL-A'])->assertCreated();
+            return Ticket::latest('id')->first()->latitude;
+        };
+        $billing = ['latitude' => '-6.9', 'longitude' => '107.9'];
+
+        $this->assertSame('-6.5', $send());
+        $this->assertSame('-6.9', $send($billing));
+        $customer->forceFill(['gps_verified_at' => now()])->save();
+        $this->assertSame('-6.5', $send($billing));
+    }
+
+    public function test_inactive_groups_stay_inactive_and_keep_their_technicians(): void
+    {
+        $this->loginAs('admin');
+        $this->post('/technician-groups', ['name' => 'Tim', 'code' => 'T1'])->assertSessionHas('success');
+        $group = TechnicianGroup::sole();
+        $this->assertFalse($group->is_active);
+
+        $options = function (string $select) {
+            preg_match('/<select[^>]*id="' . $select . '".*?<\/select>/s', $this->get('/users')->assertOk()->getContent(), $match);
+            return $match[0];
+        };
+        $this->assertStringContainsString("value=\"{$group->id}\"", $options('edit_technician_group_id'));
+        $this->assertStringNotContainsString("value=\"{$group->id}\"", $options('create_user_group'));
+    }
+
+    public function test_late_telegram_messages_describe_the_moment_of_the_event(): void
+    {
+        config(['services.telegram.bot_token' => 'token', 'queue.default' => 'database']);
+        Http::fake(['*' => Http::response(['ok' => true])]);
+        $this->loginAs('admin');
+        $ticket = $this->ticket('TKT-1');
+        $this->travelTo(now('Asia/Jakarta')->setTime(8, 0));
+        foreach (['Andi' => '-11', 'Beni' => '-22'] as $name => $chat) {
+            $group = TechnicianGroup::create(['name' => "Tim $name", 'code' => $name, 'telegram_chat_id' => $chat, 'is_active' => true]);
+            $this->post("/tickets/{$ticket->id}/assign", ['technician_id' => $this->user('technician', ['name' => $name, 'technician_group_id' => $group->id])->id])->assertSessionHas('success');
+        }
+        $this->travelTo(now('Asia/Jakarta')->setTime(11, 0));
+        $this->artisan('queue:work', ['--stop-when-empty' => true]);
+
+        $messages = Http::recorded(fn ($request) => str_contains($request->url(), 'bottoken'))->map(fn ($pair) => $pair[0])->values();
+        $this->assertSame(['-11', '-22'], $messages->map(fn ($message) => $message['chat_id'])->all());
+        foreach (['Andi', 'Beni'] as $i => $name) {
+            $this->assertStringContainsString("Teknisi:</b> {$name}", $messages[$i]['text']);
+            $this->assertStringContainsString("Tim:</b> Tim {$name}", $messages[$i]['text']);
+            $this->assertStringContainsString(' 08:00:00 WIB', $messages[$i]['text']);
+        }
+        $this->assertSame('Beni', $ticket->fresh()->assignedTechnician->name);
+    }
+
+    public function test_reassigning_does_not_replace_the_handling_note_in_exports(): void
+    {
+        Queue::fake();
+        $this->loginAs('admin');
+        $ticket = $this->ticket('TKT-1');
+        $assign = fn (string $name) => $this->post("/tickets/{$ticket->id}/assign", ['technician_id' => $this->user('technician', ['name' => $name])->id])->assertSessionHas('success');
+        $action = fn () => Ticket::with('timelines')->sole()->action_remark;
+
+        $assign('Andi');
+        $this->assertSame('Ditugaskan ke teknisi: Andi', $action());
+        $this->travel(1)->hours();
+        $this->post("/tickets/{$ticket->id}/status", ['status' => 'process', 'remark' => 'Kabel dicek'])->assertSessionHas('success');
+        $this->travel(1)->hours();
+        $assign('Beni');
+        $this->assertSame('Kabel dicek', $action());
+    }
+
+    public function test_zero_coordinates_are_rejected(): void
+    {
+        $customer = $this->customer(1);
+        $this->loginAs('operator');
+
+        $this->postJson("/customers/{$customer->id}/coordinates", ['latitude' => 0, 'longitude' => 0])->assertUnprocessable();
+        $this->assertNull($customer->fresh()->gps_verified_at);
+        $this->postJson("/customers/{$customer->id}/coordinates", ['latitude' => -6.2, 'longitude' => 107.2])->assertOk();
+        $this->assertNotNull($customer->fresh()->gps_verified_at);
     }
 }

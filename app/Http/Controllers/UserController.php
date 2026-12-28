@@ -59,7 +59,7 @@ class UserController extends Controller implements HasMiddleware
         $operatorCount = User::where('role', 'operator')->count();
         $technicianCount = User::where('role', 'technician')->count();
 
-        $technicianGroups = TechnicianGroup::where('is_active', true)->orderBy('name')->get();
+        $technicianGroups = TechnicianGroup::orderBy('name')->get();
 
         return view('users.index', compact(
             'users',

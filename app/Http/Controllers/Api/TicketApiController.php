@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Tickets\StoreTicketRequest;
 use App\Jobs\SendTicketTelegramNotificationJob;
 use App\Models\BillingInstance;
+use App\Models\Customer;
 use App\Models\Ticket;
 use App\Models\TicketTimeline;
 use App\Support\GpsCoordinates;
@@ -50,7 +51,13 @@ class TicketApiController extends Controller
     private function createTicket(BillingInstance $tenant, array $validated): JsonResponse
     {
         $ticketNumber = 'TKT-' . date('Ymd') . '-' . strtoupper(Str::random(5));
-        $gps = GpsCoordinates::normalize($validated['latitude'] ?? null, $validated['longitude'] ?? null);
+
+        // A location set in Central wins; otherwise billing's, then the last one known for this customer.
+        $customer = Customer::where('billing_node_id', $tenant->id)->where('no_services', $validated['no_services'])->first();
+        $known = GpsCoordinates::normalize($customer?->latitude, $customer?->longitude);
+        $gps = ($customer?->gps_verified_at ? $known : null)
+            ?? GpsCoordinates::normalize($validated['latitude'] ?? null, $validated['longitude'] ?? null)
+            ?? $known;
 
         $ticket = DB::transaction(function () use ($validated, $ticketNumber, $tenant, $gps) {
             $ticket = Ticket::create([

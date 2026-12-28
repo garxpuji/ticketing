@@ -13,12 +13,12 @@ class StoreTicketRequest extends FormRequest
         return true;
     }
 
-    // JSON clients may send coordinates as numbers.
+    // JSON clients may send IDs, phone numbers and coordinates as numbers.
     protected function prepareForValidation(): void
     {
         $this->merge(array_map(
             fn ($value) => is_int($value) || is_float($value) ? (string) $value : $value,
-            $this->only(['latitude', 'longitude'])
+            $this->only(['remote_ticket_id', 'no_services', 'customer_name', 'customer_phone', 'latitude', 'longitude'])
         ));
     }
 

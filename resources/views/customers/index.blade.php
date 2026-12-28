@@ -612,6 +612,7 @@
 
 <script>
 let currentPingCustomerId = null;
+let pingRun = 0;
 let currentPingNoServices = '';
 let currentPingIpAddress = '';
 let currentPingPppoe = '';
@@ -759,6 +760,7 @@ function resetPingUI() {
 
 async function executePing() {
     if (!currentPingCustomerId) return;
+    const run = ++pingRun;
 
     const btn = document.getElementById('ping_btn_action');
     const btnIcon = document.getElementById('ping_btn_icon');
@@ -782,6 +784,8 @@ async function executePing() {
         });
 
         const data = await response.json();
+        // Another customer was opened while this ping was running.
+        if (run !== pingRun) return;
         btn.disabled = false;
         btnIcon.className = 'fa-solid fa-rotate';
         btnText.innerText = 'Ping Ulang';
@@ -814,6 +818,9 @@ async function executePing() {
             return;
         }
 
+        const routerUnchecked = data.session?.is_online === null;
+        const lastIpNote = routerUnchecked ? ' Router tidak bisa diperiksa, jadi ping memakai IP terakhir yang tercatat dan bisa saja sudah berubah.' : '';
+
         if (data.customer && data.customer.ip_address) {
             currentPingIpAddress = data.customer.ip_address;
             document.getElementById('ping_display_ip').innerText = data.customer.ip_address;
@@ -824,7 +831,7 @@ async function executePing() {
         if (data.session) {
             document.getElementById('ping_target_pppoe').innerText = data.session.pppoe_user || data.session.user_mikrotik || currentPingPppoe || '-';
             document.getElementById('ping_target_router').innerText = data.session.router_alias || '-';
-            document.getElementById('ping_target_uptime').innerText = data.session.uptime || 'Aktif';
+            document.getElementById('ping_target_uptime').innerText = data.session.uptime || (routerUnchecked ? 'Tidak bisa diperiksa' : 'Aktif');
             document.getElementById('ping_target_caller').innerText = data.session.caller_id || '-';
         }
 
@@ -837,16 +844,17 @@ async function executePing() {
             : `${res.duration_ms} ms`;
 
         if (res.status === 'online') {
-            setPingBanner('gn-status-close', 'fa-solid fa-circle-check', `Online: respon normal (${res.latency_ms ?? 0} ms)`, `Semua paket ICMP diterima (${res.packet_loss_pct ?? 0}% loss).`);
+            setPingBanner('gn-status-close', 'fa-solid fa-circle-check', `Online: respon normal (${res.latency_ms ?? 0} ms)`, `Semua paket ICMP diterima (${res.packet_loss_pct ?? 0}% loss).${lastIpNote}`);
             window.showToast(`Online (${res.latency_ms ?? 0} ms)`, 'success');
         } else if (res.status === 'unstable') {
-            setPingBanner('gn-status-process', 'fa-solid fa-triangle-exclamation', `Tidak stabil: packet loss ${res.packet_loss_pct}%`, 'Sebagian paket hilang atau redaman tinggi.');
+            setPingBanner('gn-status-process', 'fa-solid fa-triangle-exclamation', `Tidak stabil: packet loss ${res.packet_loss_pct}%`, 'Sebagian paket hilang atau redaman tinggi.' + lastIpNote);
             window.showToast(`Tidak stabil (${res.packet_loss_pct}% loss)`, 'warning');
         } else {
-            setPingBanner('gn-status-danger', 'fa-solid fa-circle-xmark', 'Offline: request timed out (100% loss)', 'Tidak ada balasan dari perangkat pelanggan.');
+            setPingBanner('gn-status-danger', 'fa-solid fa-circle-xmark', 'Offline: request timed out (100% loss)', 'Tidak ada balasan dari perangkat pelanggan.' + lastIpNote);
             window.showToast('Offline (RTO / Unreachable)', 'error');
         }
     } catch (err) {
+        if (run !== pingRun) return;
         btn.disabled = false;
         btnIcon.className = 'fa-solid fa-rotate';
         btnText.innerText = 'Ping Ulang';

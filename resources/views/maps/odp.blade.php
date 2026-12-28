@@ -1241,6 +1241,7 @@ let currentActiveOdpCode = '';
 let currentActiveOdpCapacity = 16;
 let currentTargetPortNumber = null;
 let searchDebounceTimer = null;
+let portSearchRun = 0;
 const canEditPorts = document.getElementById('odpPortsModal')?.dataset.canEdit === 'true';
 
 function openOdpPortsModal(odpId, codeOdp) {
@@ -1280,6 +1281,8 @@ function loadOdpPortsData(odpId) {
         return res.json();
     })
     .then(data => {
+        // Another ODP was opened while this one was loading.
+        if (odpId !== currentActiveOdpId) return;
         document.getElementById('portsModalLoading').classList.add('hidden');
         document.getElementById('portsModalContent').classList.remove('hidden');
 
@@ -1312,6 +1315,7 @@ function loadOdpPortsData(odpId) {
         renderUnassignedCustomers(data.unassigned, data.can_edit);
     })
     .catch(err => {
+        if (odpId !== currentActiveOdpId) return;
         document.getElementById('portsModalLoading').innerHTML = `
             <div class="font-semibold p-4 gn-status-danger rounded-lg">
                 Terjadi kesalahan saat memuat port: ${escapeHtml(err.message)}
@@ -1346,6 +1350,9 @@ function renderPortsTable(ports, canEdit) {
             let custHtml = '';
             if (p.is_conflict) {
                 custHtml += `<div class="mb-1 text-[11px] font-semibold px-2 py-0.5 rounded gn-status-danger inline-flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Terdeteksi ${custs.length} pelanggan di port ini (konflik port)</div>`;
+            }
+            if (p.over_capacity) {
+                custHtml += `<div class="mb-1 text-[11px] font-semibold px-2 py-0.5 rounded gn-status-process inline-flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Di luar kapasitas ODP (${currentActiveOdpCapacity} port)</div>`;
             }
             custs.forEach((cust, cIdx) => {
                 custHtml += `
@@ -1383,7 +1390,7 @@ function renderPortsTable(ports, canEdit) {
         if (canEdit) {
             if (custs.length > 0) {
                 let actionHtml = `<div class="flex flex-wrap items-center justify-center gap-1">`;
-                actionHtml += `
+                if (!p.over_capacity) actionHtml += `
                     <button type="button" onclick="openAssignPortModal(${p.port_number})" aria-label="Ganti pelanggan port ${p.port_number}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-secondary flex items-center justify-center" title="Ubah / Ganti Pelanggan Port ${p.port_number}">
                         <i class="fa-solid fa-pen-to-square text-xs" style="color: var(--gn-navy-ink);" aria-hidden="true"></i>
                     </button>
@@ -1478,6 +1485,7 @@ function debounceSearchCustomers() {
 
 function searchCustomersForPort(query) {
     const container = document.getElementById('assignSearchResultsList');
+    const run = ++portSearchRun;
     container.innerHTML = `<div class="p-4 text-center text-xs gn-muted"><i class="fa-solid fa-circle-notch fa-spin mr-1" aria-hidden="true"></i> Mencari...</div>`;
 
     fetch(`/maps/odp/${currentActiveOdpId}/search-customers?q=${encodeURIComponent(query)}&all_nodes=1`, {
@@ -1485,6 +1493,7 @@ function searchCustomersForPort(query) {
     })
     .then(res => res.json())
     .then(data => {
+        if (run !== portSearchRun) return;
         if (!data.customers || data.customers.length === 0) {
             container.innerHTML = `<div class="p-6 text-center text-xs gn-muted">Tidak ada pelanggan yang cocok.</div>`;
             return;
@@ -1533,6 +1542,7 @@ function searchCustomersForPort(query) {
         });
     })
     .catch(err => {
+        if (run !== portSearchRun) return;
         container.innerHTML = `<div class="p-4 text-center text-xs gn-status-danger">Gagal mencari data: ${escapeHtml(err.message)}</div>`;
     });
 }

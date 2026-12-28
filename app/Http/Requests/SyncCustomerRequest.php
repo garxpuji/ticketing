@@ -16,18 +16,19 @@ class SyncCustomerRequest extends FormRequest
         return true;
     }
 
-    // JSON clients may send coordinates as numbers.
+    // JSON clients may send IDs, phone numbers and coordinates as numbers.
     protected function prepareForValidation(): void
     {
+        $fields = ['no_services', 'name', 'phone', 'odp_name', 'pppoe_user', 'latitude', 'longitude'];
         $asText = fn (array $item) => array_merge($item, array_map(
             fn ($value) => is_int($value) || is_float($value) ? (string) $value : $value,
-            array_intersect_key($item, ['latitude' => 1, 'longitude' => 1])
+            array_intersect_key($item, array_flip($fields))
         ));
 
         $data = $this->isJson() ? $this->json()->all() : [];
         $data && array_is_list($data)
             ? $this->json()->replace(array_map(fn ($item) => is_array($item) ? $asText($item) : $item, $data))
-            : $this->merge($asText($this->only(['latitude', 'longitude'])));
+            : $this->merge($asText($this->only($fields)));
     }
 
     /**
