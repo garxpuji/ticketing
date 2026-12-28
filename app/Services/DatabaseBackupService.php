@@ -134,14 +134,18 @@ class DatabaseBackupService
             }
         }
 
+        // Warnings must never end up inside the SQL file, where they break a restore.
+        $errorPath = $outputPath . '.err';
+
         $command = sprintf(
-            'mysqldump %s --host=%s --port=%s --user=%s %s > %s 2>&1',
+            'mysqldump %s --host=%s --port=%s --user=%s %s > %s 2> %s',
             $cnfArg,
             escapeshellarg($host),
             escapeshellarg((string) $port),
             escapeshellarg($user),
             escapeshellarg($db),
-            escapeshellarg($outputPath)
+            escapeshellarg($outputPath),
+            escapeshellarg($errorPath)
         );
 
         $output = [];
@@ -152,6 +156,11 @@ class DatabaseBackupService
         } finally {
             if ($tempCnf && File::exists($tempCnf)) {
                 @unlink($tempCnf);
+            }
+            $errors = trim((string) @file_get_contents($errorPath));
+            @unlink($errorPath);
+            if ($errors !== '') {
+                Log::warning('mysqldump: ' . $errors);
             }
         }
 
@@ -169,6 +178,20 @@ class DatabaseBackupService
     protected function dumpWithPdo(string $outputPath): int
     {
         $pdo = DB::connection()->getPdo();
+        $timeZone = $pdo->query('SELECT @@session.time_zone')->fetchColumn();
+
+        // The file restores in UTC, so TIMESTAMP columns must be read in UTC as well.
+        $pdo->exec("SET time_zone = '+00:00'");
+
+        try {
+            return $this->writePdoDump($pdo, $outputPath);
+        } finally {
+            $pdo->exec('SET time_zone = ' . $pdo->quote((string) $timeZone));
+        }
+    }
+
+    private function writePdoDump(PDO $pdo, string $outputPath): int
+    {
         $dbName = DB::connection()->getDatabaseName();
 
         $handle = fopen($outputPath, 'w');

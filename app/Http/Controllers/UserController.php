@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\TechnicianGroup;
+use App\Models\Ticket;
+use App\Models\TicketTimeline;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -74,11 +76,11 @@ class UserController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'name'                => 'required|string|max:255',
             'email'               => 'required|email|unique:users,email',
-            'phone'               => 'nullable|string|max:20',
+            'phone'               => 'nullable|string|max:20|unique:users,phone',
             'role'                => 'required|in:admin,operator,technician',
             'technician_group_id' => 'nullable|exists:technician_groups,id',
             'password'            => 'required|string|min:8',
-        ]);
+        ], ['phone.unique' => 'Nomor telepon sudah dipakai user lain.']);
 
         User::create([
             'name'                => $validated['name'],
@@ -100,12 +102,12 @@ class UserController extends Controller implements HasMiddleware
         $validated = $request->validate([
             'name'                => 'required|string|max:255',
             'email'               => ['required', 'email', Rule::unique('users')->ignore($user->id)],
-            'phone'               => 'nullable|string|max:20',
+            'phone'               => ['nullable', 'string', 'max:20', Rule::unique('users')->ignore($user->id)],
             'role'                => 'required|in:admin,operator,technician',
             'technician_group_id' => 'nullable|exists:technician_groups,id',
             'is_active'           => 'required|boolean',
             'password'            => 'nullable|string|min:8',
-        ]);
+        ], ['phone.unique' => 'Nomor telepon sudah dipakai user lain.']);
 
         // Prevent logged-in administrator from locking themselves out
         if ($user->id === Auth::id()) {
@@ -132,6 +134,11 @@ class UserController extends Controller implements HasMiddleware
 
         $user->update($updateData);
 
+        // Keep this session alive when admins change their own password; other sessions end.
+        if ($user->id === Auth::id()) {
+            Auth::setUser($user);
+        }
+
         return back()->with('success', 'Data user berhasil diperbarui.');
     }
 
@@ -142,6 +149,10 @@ class UserController extends Controller implements HasMiddleware
         // Prevent deleting self
         if ($user->id === Auth::id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
+        }
+
+        if (Ticket::where('assigned_technician_id', $user->id)->exists() || TicketTimeline::where('user_id', $user->id)->exists()) {
+            return back()->with('error', "{$user->name} punya riwayat tiket, jadi akunnya tidak bisa dihapus. Ubah status akunnya menjadi Nonaktif supaya tidak bisa masuk lagi.");
         }
 
         $user->delete();

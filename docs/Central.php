@@ -33,6 +33,11 @@ if (!class_exists('CI_Controller')) {
         public function view($view, $vars = array(), $return = FALSE) {}
     }
 
+    class CI_Config
+    {
+        public function load($file = '', $use_sections = FALSE, $fail_gracefully = FALSE) { return TRUE; }
+    }
+
     class CI_DB_query_builder
     {
         /**
@@ -90,6 +95,10 @@ if (!class_exists('CI_Controller')) {
         public function row_array() { return array(); }
         /** @return object|null */
         public function row() { return null; }
+        /** @return $this */
+        public function where_in($key = NULL, $values = NULL, $escape = NULL) { return $this; }
+        /** @return $this */
+        public function like($field, $match = '', $side = 'both', $escape = NULL) { return $this; }
         /** @return int */
         public function affected_rows() { return 0; }
         /** @return $this */
@@ -139,6 +148,8 @@ if (!class_exists('CI_Controller')) {
         public $input;
         /** @var CI_Output */
         public $output;
+        /** @var CI_Config */
+        public $config;
     }
 }
 
@@ -158,7 +169,11 @@ if (!class_exists('CI_Controller')) {
  * 3. GET  /central/customer_network/{no_services} -> Real-time status koneksi, router, IP, dan uptime
  * 4. POST /central/send_ticket  -> Mengirim tiket gangguan dari CI3 ke Central
  * 5. POST /central/callback     -> Menerima pembaruan status tiket saat diselesaikan teknisi Central
+ * 6. POST /central/odp_sync     -> Menerima ODP yang ditambah atau diubah di Central
+ * 7. POST /central/customer_port -> Menerima pemasangan, pemindahan, dan pelepasan port ODP pelanggan
  */
+class Central extends CI_Controller
+{
     // Konfigurasi Central Ticket System
     private $central_url = 'https://tiket.gayuh.net.id/api/v1'; // Sesuaikan dengan domain server Central Anda
     private $api_key     = ''; // Diinisialisasi di __construct secara aman (Git-Safe)
@@ -167,12 +182,33 @@ if (!class_exists('CI_Controller')) {
     {
         parent::__construct();
         $this->load->database();
+        $this->config->load('central', FALSE, TRUE); // application/config/central.php
 
         // Git-Safe: Ambil API key dari Environment Variable server / .env / application/config/central.php
         $this->api_key = getenv('CENTRAL_API_KEY')
             ?: (isset($_ENV['CENTRAL_API_KEY']) ? $_ENV['CENTRAL_API_KEY'] : null)
             ?: (function_exists('config_item') ? config_item('central_api_key') : null)
-            ?: 'YOUR_CENTRAL_API_KEY';
+            ?: '';
+    }
+
+    /**
+     * Semua endpoint di controller ini hanya boleh dipanggil server yang memegang API key.
+     * Jika API key belum dikonfigurasi, seluruh permintaan ditolak.
+     */
+    private function authorize_central()
+    {
+        $given = isset($_SERVER['HTTP_X_API_KEY']) ? (string) $_SERVER['HTTP_X_API_KEY'] : '';
+
+        if ($this->api_key !== '' && hash_equals((string) $this->api_key, $given)) {
+            return true;
+        }
+
+        $this->output
+            ->set_status_header(401)
+            ->set_content_type('application/json')
+            ->set_output(json_encode(['status' => false, 'message' => 'API key tidak valid']));
+
+        return false;
     }
 
     /**
@@ -188,6 +224,10 @@ if (!class_exists('CI_Controller')) {
      */
     public function customers()
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         $no_services_filter = $this->input->get('no_services', TRUE);
         $skip_mikrotik      = (int) $this->input->get('skip_mikrotik', TRUE);
         $skip_cache         = (int) $this->input->get('nocache', TRUE);
@@ -325,6 +365,10 @@ if (!class_exists('CI_Controller')) {
      */
     public function odps()
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         $odps = $this->db->select([
             'id_odp as remote_odp_id',
             'code_odp as code',
@@ -352,6 +396,10 @@ if (!class_exists('CI_Controller')) {
      */
     public function customer_network($no_services = null)
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         if (empty($no_services)) {
             $no_services = $this->input->get('no_services', TRUE);
         }
@@ -702,8 +750,8 @@ if (!class_exists('CI_Controller')) {
                 'Accept: application/json',
                 'X-API-KEY: ' . $this->api_key
             ],
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
 
         $response = curl_exec($ch);
@@ -714,11 +762,16 @@ if (!class_exists('CI_Controller')) {
     }
 
     /**
-     * Endpoint alternatif via HTTP POST jika ingin memicu kirim tiket via browser / AJAX
+     * Endpoint alternatif via HTTP POST antar-server (wajib header X-API-KEY).
+     * Untuk form di browser, panggil kirim_tiket() dari controller CI3 yang sudah memeriksa login.
      * URL: http://domain-billing-anda/central/send_ticket
      */
     public function send_ticket()
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         $raw = $this->input->raw_input_stream ?: file_get_contents('php://input');
         $payload = json_decode($raw, true) ?: $this->input->post();
 
@@ -746,6 +799,10 @@ if (!class_exists('CI_Controller')) {
      */
     public function callback()
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         $raw = $this->input->raw_input_stream ?: file_get_contents('php://input');
         $data = json_decode($raw, true);
 
@@ -859,5 +916,156 @@ if (!class_exists('CI_Controller')) {
         $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode(['status' => false, 'message' => 'Table help not found']));
+    }
+
+    /**
+     * 4. MASTER ODP DARI CENTRAL
+     * Menambah atau memperbarui satu ODP di tabel m_odp. Jika old_code diisi, ODP lama diganti kodenya.
+     * URL: http://domain-billing-anda/central/odp_sync
+     */
+    public function odp_sync()
+    {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
+        $data = $this->read_json();
+        $code = $this->clean_odp_code(isset($data['code_odp']) ? $data['code_odp'] : '');
+
+        if ($code === '') {
+            $this->respond(400, ['status' => false, 'message' => 'Parameter code_odp wajib disertakan']);
+            return;
+        }
+
+        $id_odp   = $this->find_odp_id($code);
+        $old_code = $this->clean_odp_code(isset($data['old_code']) ? $data['old_code'] : '');
+        $values   = $this->odp_values($data);
+
+        if (!$id_odp && $old_code !== '') {
+            $id_odp = $this->find_odp_id($old_code);
+            $values['code_odp'] = $code;
+        }
+
+        if ($id_odp) {
+            $saved = empty($values) || $this->db->where('id_odp', $id_odp)->update('m_odp', $values);
+        } else {
+            $id_odp = $this->create_odp($code, $data);
+            $saved  = (bool) $id_odp;
+        }
+
+        $this->respond($saved ? 200 : 500, ['status' => (bool) $saved, 'id_odp' => $id_odp]);
+    }
+
+    /**
+     * 5. PORT ODP PELANGGAN DARI CENTRAL
+     * code_odp kosong berarti pelanggan dilepas dari ODP.
+     * URL: http://domain-billing-anda/central/customer_port
+     */
+    public function customer_port()
+    {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
+        $data        = $this->read_json();
+        $customer_id = isset($data['customer_id']) ? (int) $data['customer_id'] : 0;
+        $no_services = isset($data['no_services']) ? (string) $data['no_services'] : '';
+
+        if ($customer_id < 1 || $no_services === '') {
+            $this->respond(400, ['status' => false, 'message' => 'Parameter customer_id dan no_services wajib disertakan']);
+            return;
+        }
+
+        // Keduanya harus cocok supaya port tidak pernah terpasang ke pelanggan yang salah.
+        // Jangan balas 404: Central mengartikannya sebagai Central.php versi lama.
+        $customer = $this->db->get_where('customer', ['customer_id' => $customer_id, 'no_services' => $no_services])->row_array();
+        if (empty($customer)) {
+            $this->respond(422, ['status' => false, 'message' => 'Pelanggan tidak ditemukan']);
+            return;
+        }
+
+        $code   = $this->clean_odp_code(isset($data['code_odp']) ? $data['code_odp'] : '');
+        $port   = !empty($data['port_number']) ? (int) $data['port_number'] : null;
+        $id_odp = null;
+
+        if ($code !== '') {
+            $id_odp = $this->find_odp_id($code) ?: $this->create_odp($code, $data);
+            if (!$id_odp) {
+                $this->respond(500, ['status' => false, 'message' => 'ODP gagal disimpan']);
+                return;
+            }
+        }
+
+        $saved = $this->db->where('customer_id', $customer_id)->update('customer', [
+            'id_odp'      => $id_odp,
+            'no_port_odp' => $id_odp ? $port : null,
+        ]);
+
+        $this->respond($saved ? 200 : 500, ['status' => (bool) $saved, 'id_odp' => $id_odp]);
+    }
+
+    private function read_json()
+    {
+        $data = json_decode($this->input->raw_input_stream ?: file_get_contents('php://input'), true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    private function respond($code, array $body)
+    {
+        $this->output
+            ->set_status_header($code)
+            ->set_content_type('application/json')
+            ->set_output(json_encode($body));
+    }
+
+    private function clean_odp_code($code)
+    {
+        return is_string($code) ? strtoupper(trim(preg_replace('/^ODP-/i', '', trim($code)))) : '';
+    }
+
+    /** Kode di billing bisa berupa "A1", "ODP-A1", atau varian "A1-C1"; Central menganggapnya satu ODP. */
+    private function find_odp_id($code)
+    {
+        $row = $this->db->where_in('code_odp', [$code, 'ODP-' . $code])->limit(1)->get('m_odp')->row_array();
+
+        if (empty($row)) {
+            foreach ($this->db->like('code_odp', $code . '-C', 'after')->get('m_odp')->result_array() as $variant) {
+                if (preg_match('/^' . preg_quote($code, '/') . '-C[0-9]+$/i', $variant['code_odp'])) {
+                    $row = $variant;
+                    break;
+                }
+            }
+        }
+
+        return !empty($row['id_odp']) ? (int) $row['id_odp'] : null;
+    }
+
+    private function odp_values(array $data)
+    {
+        $values = [];
+        if (!empty($data['latitude']) && !empty($data['longitude'])) {
+            $values['latitude']  = (string) $data['latitude'];
+            $values['longitude'] = (string) $data['longitude'];
+        }
+        if (!empty($data['total_ports'])) {
+            $values['total_port'] = (int) $data['total_ports'];
+        }
+        if (!empty($data['notes'])) {
+            $values['remark'] = (string) $data['notes'];
+        }
+
+        return $values;
+    }
+
+    private function create_odp($code, array $data)
+    {
+        $saved = $this->db->insert('m_odp', $this->odp_values($data) + [
+            'code_odp'  => $code,
+            'created'   => time(),
+            'create_by' => 0,
+        ]);
+
+        return $saved ? (int) $this->db->insert_id() : null;
     }
 }

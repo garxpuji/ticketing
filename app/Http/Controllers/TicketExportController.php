@@ -10,12 +10,15 @@ use App\Models\User;
 use App\Services\TicketFilterService;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Dompdf\Canvas;
+use Illuminate\Support\Collection;
 
 class TicketExportController extends Controller
 {
@@ -29,7 +32,7 @@ class TicketExportController extends Controller
         $query = Ticket::with(['billingInstance', 'assignedTechnician', 'technicianGroup', 'timelines']);
         $this->ticketFilter->apply($query, $request, $user, true);
 
-        return $query->latest();
+        return $query->latest()->latest('id');
     }
 
     protected function getFilteredTickets(Request $request)
@@ -39,7 +42,7 @@ class TicketExportController extends Controller
 
     public function exportCsv(Request $request)
     {
-        $tickets = $this->getFilteredTicketsQuery($request)->cursor();
+        $tickets = $this->getFilteredTicketsQuery($request)->lazy(500);
         $filename = 'tickets_export_' . date('Ymd_His') . '.csv';
 
         $response = new StreamedResponse(function () use ($tickets) {
@@ -172,17 +175,18 @@ class TicketExportController extends Controller
 
         $row = 5;
         foreach ($tickets as $index => $ticket) {
+            // User-supplied text is stored as plain strings so Excel never evaluates it as a formula.
             $sheet->setCellValue('A' . $row, $index + 1);
             $sheet->setCellValue('B' . $row, $ticket->created_at->format('d/m/Y H:i'));
-            $sheet->setCellValueExplicit('C' . $row, $ticket->ticket_number, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $sheet->setCellValue('D' . $row, $ticket->billingInstance->name ?? '-');
-            $sheet->setCellValueExplicit('E' . $row, $ticket->no_services ?? '-', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $sheet->setCellValue('F' . $row, $ticket->customer_name);
-            $sheet->setCellValueExplicit('G' . $row, $ticket->customer_phone ?? '-', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $sheet->setCellValue('H' . $row, $ticket->customer_address ?? '-');
-            $sheet->setCellValue('I' . $row, $ticket->keterangan_laporan);
-            $sheet->setCellValue('J' . $row, $ticket->action_remark);
-            $sheet->setCellValue('K' . $row, $ticket->assignedTechnician->name ?? 'Belum Ditugaskan');
+            $sheet->setCellValueExplicit('C' . $row, $ticket->ticket_number, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('D' . $row, $ticket->billingInstance->name ?? '-', DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('E' . $row, $ticket->no_services ?? '-', DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('F' . $row, (string) $ticket->customer_name, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('G' . $row, $ticket->customer_phone ?? '-', DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('H' . $row, $ticket->customer_address ?? '-', DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('I' . $row, (string) $ticket->keterangan_laporan, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('J' . $row, (string) $ticket->action_remark, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('K' . $row, $ticket->assignedTechnician->name ?? 'Belum Ditugaskan', DataType::TYPE_STRING);
             $sheet->setCellValue('L' . $row, strtoupper($ticket->status));
             $sheet->setCellValue('M' . $row, $ticket->closed_at ? $ticket->closed_at->format('d/m/Y H:i') : '-');
 
@@ -254,9 +258,42 @@ class TicketExportController extends Controller
         $dateFilter = $this->ticketFilter->resolveDateFilter($request);
         $periodLabel = $dateFilter['label'] ?? 'Semua waktu';
 
-        $pdf = Pdf::loadView('tickets.pdf', compact('tickets', 'selectedTenant', 'selectedTechnician', 'selectedGroup', 'periodLabel'))
-            ->setPaper('a4', 'landscape');
+        $canvas = $this->renderPdf($tickets, compact('selectedTenant', 'selectedTechnician', 'selectedGroup', 'periodLabel'));
 
-        return $pdf->download($filename);
+        return response($canvas->output(), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    }
+
+    // Dompdf needs about 1 MB per ticket, so the pages are rendered in parts onto one shared canvas.
+    private function renderPdf(Collection $tickets, array $data): Canvas
+    {
+        set_time_limit(300);
+        $canvas = null;
+
+        foreach ($tickets->isEmpty() ? [$tickets] : $tickets->chunk(100) as $part) {
+            $dompdf = Pdf::loadView('tickets.pdf', $data + [
+                'tickets'   => $part,
+                'total'     => $tickets->count(),
+                'firstPart' => $canvas === null,
+            ])->setPaper('a4', 'landscape')->getDomPDF();
+
+            if ($canvas) {
+                $canvas->new_page();
+                $dompdf->setCanvas($canvas);
+                $dompdf->getFontMetrics()->setCanvas($canvas);
+            }
+
+            $dompdf->render();
+            $canvas = $dompdf->getCanvas();
+            $font = $dompdf->getFontMetrics()->getFont('Helvetica');
+            unset($dompdf);
+            gc_collect_cycles();
+        }
+
+        $canvas->page_text($canvas->get_width() - 110, $canvas->get_height() - 26, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $font, 7, [0.29, 0.33, 0.41]);
+
+        return $canvas;
     }
 }

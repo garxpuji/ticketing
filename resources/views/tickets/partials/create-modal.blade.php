@@ -23,8 +23,6 @@
 
         <form action="{{ route('tickets.store') }}" method="POST" class="space-y-4">
             @csrf
-            <input type="hidden" name="latitude" id="customerLatitude" value="{{ old('latitude') }}">
-            <input type="hidden" name="longitude" id="customerLongitude" value="{{ old('longitude') }}">
 
             <div class="relative" id="customerLiveSearchContainer">
                 <div class="flex items-center justify-between gap-2 mb-1.5">
@@ -373,11 +371,6 @@
             fetchCustomersFromSelectedBilling(cust.billing_instance_id, false);
         }
 
-        const inputLat = document.getElementById('customerLatitude');
-        const inputLng = document.getElementById('customerLongitude');
-        if (inputLat && cust.latitude) inputLat.value = cust.latitude;
-        if (inputLng && cust.longitude) inputLng.value = cust.longitude;
-
         const nameEl = document.getElementById('selectedCustName');
         const idEl = document.getElementById('selectedCustId');
         const phoneEl = document.getElementById('selectedCustPhone');
@@ -413,10 +406,6 @@
             const el = document.querySelector(`#createTicketModal ${sel}`);
             if (el) el.value = '';
         });
-        const lat = document.getElementById('customerLatitude');
-        const lng = document.getElementById('customerLongitude');
-        if (lat) lat.value = '';
-        if (lng) lng.value = '';
     }
 
     function clearCustomerSearchBox() {

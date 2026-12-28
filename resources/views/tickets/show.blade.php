@@ -81,16 +81,16 @@
                     <p class="leading-relaxed font-medium gn-surface p-3">{{ $ticket->problem_description }}</p>
                 </div>
 
-                @if($ticket->latitude && $ticket->longitude)
+                @if($gps = $ticket->gps())
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-lg border" style="background-color: var(--gn-navy-tint); border-color: var(--gn-navy-ink);">
                         <div class="flex items-center gap-3">
                             <i class="fa-solid fa-location-dot text-lg" style="color: var(--gn-orange-ink);" aria-hidden="true"></i>
                             <div>
                                 <div class="font-bold text-xs">Koordinat lokasi pelanggan</div>
-                                <div class="text-xs font-mono gn-muted">{{ $ticket->latitude }}, {{ $ticket->longitude }}</div>
+                                <div class="text-xs font-mono gn-muted">{{ $gps['latitude'] }}, {{ $gps['longitude'] }}</div>
                             </div>
                         </div>
-                        <a href="https://www.google.com/maps/place/{{ $ticket->latitude }},{{ $ticket->longitude }}" target="_blank" rel="noopener noreferrer"
+                        <a href="https://www.google.com/maps/place/{{ $gps['latitude'] }},{{ $gps['longitude'] }}" target="_blank" rel="noopener noreferrer"
                            class="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs gn-btn-primary">
                             <i class="fa-solid fa-map" aria-hidden="true"></i>
                             <span>Buka Google Maps</span>

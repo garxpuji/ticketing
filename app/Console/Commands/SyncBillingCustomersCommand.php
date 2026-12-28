@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use App\Jobs\PushCustomerPortJob;
 use App\Models\BillingInstance;
 use App\Models\Customer;
 use App\Models\Odp;
@@ -10,6 +11,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use App\Support\GpsCoordinates;
 
 class SyncBillingCustomersCommand extends Command
 {
@@ -46,11 +49,17 @@ class SyncBillingCustomersCommand extends Command
             $this->info("  Domain URL: {$tenant->domain_url}");
             $this->info("══════════════════════════════════════════════════");
 
-            $syncedCount = $this->syncViaRestApi($tenant);
+            $portsBefore = $this->portSnapshot($tenant);
+
+            // Resend port changes that billing has not accepted yet.
+            Customer::where('billing_node_id', $tenant->id)->whereNotNull('port_changed_at')->pluck('id')
+                ->each(fn (int $id) => PushCustomerPortJob::dispatch($id));
+
+            $syncedCount = $this->syncViaRestApi($tenant, $portsBefore);
 
             if ($syncedCount === 0 && !empty($tenant->db_database)) {
                 $this->warn("  ⚠ REST API tidak merespon, mencoba fallback direct database...");
-                $syncedCount = $this->syncFromDirectDatabase($tenant);
+                $syncedCount = $this->syncFromDirectDatabase($tenant, $portsBefore);
             }
 
             $this->enrichPortsFromDirectDatabase($tenant);
@@ -69,7 +78,7 @@ class SyncBillingCustomersCommand extends Command
         return 0;
     }
 
-    private function syncViaRestApi(BillingInstance $tenant): int
+    private function syncViaRestApi(BillingInstance $tenant, Collection $portsBefore): int
     {
         if (empty($tenant->domain_url)) {
             $this->warn("  ⚠ Domain URL belum diisi untuk [{$tenant->tenant_code}].");
@@ -80,13 +89,7 @@ class SyncBillingCustomersCommand extends Command
         $this->info("  → Menghubungi REST API server billing [{$domainUrl}]...");
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(15)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/central/customers");
+            $response = $tenant->httpClient(15)->get("{$domainUrl}/central/customers");
 
             if ($response->successful()) {
                 $data = $response->json();
@@ -94,7 +97,7 @@ class SyncBillingCustomersCommand extends Command
 
                 if (!empty($items) && is_array($items)) {
                     $this->info("  ✓ Ditemukan " . count($items) . " pelanggan dari REST API /central/customers");
-                    return $this->ingestCustomerArray($tenant, $items);
+                    return $this->ingestCustomerArray($tenant, $items, $portsBefore);
                 }
             }
         } catch (\Exception $e) {
@@ -102,13 +105,7 @@ class SyncBillingCustomersCommand extends Command
         }
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(15)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/api/customers");
+            $response = $tenant->httpClient(15)->get("{$domainUrl}/api/customers");
 
             if ($response->successful()) {
                 $data = $response->json();
@@ -116,7 +113,7 @@ class SyncBillingCustomersCommand extends Command
 
                 if (!empty($items) && is_array($items)) {
                     $this->info("  ✓ Ditemukan " . count($items) . " pelanggan dari REST API /api/customers");
-                    return $this->ingestCustomerArray($tenant, $items);
+                    return $this->ingestCustomerArray($tenant, $items, $portsBefore);
                 }
             }
         } catch (\Exception $e) {
@@ -124,13 +121,7 @@ class SyncBillingCustomersCommand extends Command
         }
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(15)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/sync_central/customers");
+            $response = $tenant->httpClient(15)->get("{$domainUrl}/sync_central/customers");
 
             if ($response->successful()) {
                 $json = $response->json();
@@ -147,7 +138,7 @@ class SyncBillingCustomersCommand extends Command
         return 0;
     }
 
-    private function ingestCustomerArray(BillingInstance $tenant, array $items): int
+    private function ingestCustomerArray(BillingInstance $tenant, array $items, Collection $portsBefore): int
     {
         $now = Carbon::now();
         $upsertData = [];
@@ -217,26 +208,13 @@ class SyncBillingCustomersCommand extends Command
             return 0;
         }
 
-        if ($this->option('fresh')) {
-            $deleted = Customer::where('billing_node_id', $tenant->id)->delete();
-            $this->info("  → Membersihkan {$deleted} data pelanggan lama untuk node [{$tenant->tenant_code}]");
-        } else {
-            $remoteIds = array_column($upsertData, 'remote_customer_id');
-            $deleted = Customer::where('billing_node_id', $tenant->id)
-                ->whereNotIn('remote_customer_id', $remoteIds)
-                ->delete();
-            if ($deleted > 0) {
-                $this->info("  → Membersihkan {$deleted} data pelanggan lama yang sudah tidak ada di database billing");
-            }
-        }
-
-        Customer::syncFromBilling($upsertData);
+        $this->storeCustomers($tenant, $upsertData, $portsBefore);
 
         $this->info("  ✓ Berhasil menyimpan " . count($upsertData) . " pelanggan ke database Central.");
         return count($upsertData);
     }
 
-    private function syncFromDirectDatabase(BillingInstance $tenant): int
+    private function syncFromDirectDatabase(BillingInstance $tenant, Collection $portsBefore): int
     {
         $dbName = $tenant->db_database ?: env('BILLING_CI3_DB_DATABASE', 'bill3-gyh');
 
@@ -263,6 +241,7 @@ class SyncBillingCustomersCommand extends Command
                 'customer.address',
                 'customer.no_wa',
                 'customer.c_status',
+                'customer.connection',
                 'customer.latitude',
                 'customer.longitude',
                 'customer.user_profile',
@@ -281,66 +260,83 @@ class SyncBillingCustomersCommand extends Command
             return 0;
         }
 
-        if ($this->option('fresh')) {
-            $deleted = Customer::where('billing_node_id', $tenant->id)->delete();
-            $this->info("  → Membersihkan {$deleted} data pelanggan lama untuk node [{$tenant->tenant_code}]");
-        } else {
-            $remoteIds = $remoteCustomers->pluck('customer_id')->map(fn($id) => (int)$id)->toArray();
-            $deleted = Customer::where('billing_node_id', $tenant->id)
-                ->whereNotIn('remote_customer_id', $remoteIds)
-                ->delete();
-            if ($deleted > 0) {
-                $this->info("  → Membersihkan {$deleted} data pelanggan lama yang sudah tidak ada di database billing");
-            }
-        }
-
         $now = Carbon::now();
-        $batchSize = 500;
-        $batches = $remoteCustomers->chunk($batchSize);
-        $syncedCount = 0;
+        $rows = [];
 
-        $bar = $this->output->createProgressBar($remoteCustomers->count());
-        $bar->setFormat("  [%bar%] %current%/%max% pelanggan (%percent%%)");
-        $bar->start();
-
-        foreach ($batches as $batch) {
-            $upsertData = [];
-
-            foreach ($batch as $cust) {
-                $status = $this->mapStatus($cust->c_status);
-
-                $upsertData[] = [
-                    'billing_node_id'    => $tenant->id,
-                    'remote_customer_id' => (int) $cust->customer_id,
-                    'no_services'        => (string) $cust->no_services,
-                    'name'               => (string) $cust->name,
-                    'phone'              => !empty($cust->no_wa) ? (string) $cust->no_wa : null,
-                    'address'            => !empty($cust->address) ? trim((string) $cust->address) : null,
-                    'odp_name'           => !empty($cust->odp_code) ? (string) $cust->odp_code : null,
-                    'port_number'        => !empty($cust->no_port_odp) ? (int) $cust->no_port_odp : null,
-                    'ip_address'         => !empty($cust->ip_address) ? (string) $cust->ip_address : null,
-                    'pppoe_user'         => !empty($cust->pppoe_user) ? (string) $cust->pppoe_user : (!empty($cust->user_mikrotik) ? (string) $cust->user_mikrotik : null),
-                    'latitude'           => !empty($cust->latitude) ? (string) $cust->latitude : null,
-                    'longitude'          => !empty($cust->longitude) ? (string) $cust->longitude : null,
-                    'package_name'       => !empty($cust->user_profile) ? (string) $cust->user_profile : null,
-                    'monthly_fee'        => !empty($cust->cust_amount) ? (float) $cust->cust_amount : null,
-                    'status'             => $status,
-                    'created_at'         => $now,
-                    'updated_at'         => $now,
-                ];
-            }
-
-            Customer::syncFromBilling($upsertData);
-
-            $syncedCount += count($upsertData);
-            $bar->advance(count($upsertData));
+        foreach ($remoteCustomers as $cust) {
+            // The customer table has no IP address, so storeCustomers() keeps the last one known.
+            $rows[] = [
+                'billing_node_id'    => $tenant->id,
+                'remote_customer_id' => (int) $cust->customer_id,
+                'no_services'        => (string) $cust->no_services,
+                'name'               => (string) $cust->name,
+                'phone'              => !empty($cust->no_wa) ? (string) $cust->no_wa : null,
+                'address'            => !empty($cust->address) ? trim((string) $cust->address) : null,
+                'odp_name'           => !empty($cust->odp_code) ? Odp::normalizeCode((string) $cust->odp_code) : null,
+                'port_number'        => !empty($cust->no_port_odp) ? (int) $cust->no_port_odp : null,
+                'pppoe_user'         => !empty($cust->pppoe_user) ? (string) $cust->pppoe_user : null,
+                'latitude'           => $cust->latitude,
+                'longitude'          => $cust->longitude,
+                'package_name'       => !empty($cust->user_profile) ? (string) $cust->user_profile : null,
+                'monthly_fee'        => !empty($cust->cust_amount) ? (float) $cust->cust_amount : null,
+                'status'             => (int) $cust->connection === 1 ? 'isolated' : $this->mapStatus($cust->c_status),
+                'created_at'         => $now,
+                'updated_at'         => $now,
+            ];
         }
 
-        $bar->finish();
-        $this->newLine();
+        $this->storeCustomers($tenant, $rows, $portsBefore);
+        $syncedCount = count($rows);
+
         $this->info("  ✓ SUKSES: {$syncedCount} pelanggan tersinkronkan dari [{$tenant->tenant_code}] {$tenant->name}");
 
         return $syncedCount;
+    }
+
+    /** @return Collection<int, Customer> ports as they are now, keyed by the billing customer ID */
+    private function portSnapshot(BillingInstance $tenant): Collection
+    {
+        return Customer::where('billing_node_id', $tenant->id)
+            ->get(['id', 'remote_customer_id', 'odp_name', 'port_number', 'port_changed_at'])
+            ->keyBy('remote_customer_id');
+    }
+
+    private function storeCustomers(BillingInstance $tenant, array $rows, Collection $portsBefore): void
+    {
+        DB::transaction(function () use ($tenant, $rows, $portsBefore) {
+            $current = Customer::where('billing_node_id', $tenant->id)->lockForUpdate()
+                ->get(['id', 'remote_customer_id', 'odp_name', 'port_number', 'ip_address'])
+                ->toBase()
+                ->keyBy('remote_customer_id');
+
+            foreach ($rows as &$row) {
+                $customer = $current->get($row['remote_customer_id']);
+                $before = $portsBefore->get($row['remote_customer_id']);
+                $row += ['ip_address' => $customer?->ip_address];
+
+                // A port that was unsent before the fetch, or moved during it, is newer than what billing returned.
+                if ($customer && $before && ($before->port_changed_at
+                    || $before->odp_name !== $customer->odp_name
+                    || $before->port_number !== $customer->port_number)) {
+                    $row['odp_name'] = $customer->odp_name;
+                    $row['port_number'] = $customer->port_number;
+                }
+            }
+            unset($row);
+
+            $fresh = $this->option('fresh');
+            $obsolete = $fresh ? $current : $current->except(array_column($rows, 'remote_customer_id'));
+            foreach ($obsolete->pluck('id')->chunk(1000) as $ids) {
+                Customer::whereKey($ids)->delete();
+            }
+            if ($obsolete->isNotEmpty()) {
+                $this->info("  → Membersihkan {$obsolete->count()} data pelanggan lama" . ($fresh ? '' : ' yang sudah tidak ada di database billing'));
+            }
+
+            foreach (array_chunk($rows, 500) as $chunk) {
+                Customer::syncFromBilling($chunk);
+            }
+        });
     }
 
     private function enrichPortsFromDirectDatabase(BillingInstance $tenant): void
@@ -351,6 +347,7 @@ class SyncBillingCustomersCommand extends Command
                 return;
             }
 
+            $portsBefore = $this->portSnapshot($tenant);
             $portRows = $conn->table('customer')
                 ->leftJoin('m_odp', 'customer.id_odp', '=', 'm_odp.id_odp')
                 ->whereNotNull('customer.no_port_odp')
@@ -385,8 +382,16 @@ class SyncBillingCustomersCommand extends Command
                         $updateData['odp_name'] = $odp->code_odp;
                     }
 
-                    $updated = Customer::where('billing_node_id', $tenant->id)
-                        ->where('remote_customer_id', (int) $row->customer_id)
+                    // Skip customers whose port changed here while billing was being read.
+                    $before = $portsBefore->get((int) $row->customer_id);
+                    if (!$before || $before->port_changed_at) {
+                        continue;
+                    }
+
+                    $updated = Customer::whereKey($before->id)
+                        ->whereNull('port_changed_at')
+                        ->where('odp_name', $before->odp_name)
+                        ->where('port_number', $before->port_number)
                         ->update($updateData);
 
                     if ($updated) {
@@ -403,129 +408,11 @@ class SyncBillingCustomersCommand extends Command
     private function recalculateOdpCapacity(BillingInstance $tenant): void
     {
         try {
-            $odps = Odp::all();
-            foreach ($odps as $odp) {
-                $cleanCode = preg_replace('/^ODP-/i', '', $odp->code_odp);
-                $usedCount = Customer::where(function ($q) use ($odp, $cleanCode) {
-                        $q->where('odp_name', $odp->code_odp)
-                          ->orWhere('odp_name', $cleanCode);
-                    })
-                    ->count();
-
-                $status = ($usedCount >= $odp->total_ports && $odp->status === 'active') ? 'full' : $odp->status;
-                if ($odp->status === 'full' && $usedCount < $odp->total_ports) {
-                    $status = 'active';
-                }
-
-                $odp->update([
-                    'used_ports' => $usedCount,
-                    'status'     => $status,
-                ]);
-            }
+            Odp::all()->each->refreshPortUsage();
             $this->info("  ✓ Kapasitas dan status ODP berhasil diperbarui secara otomatis.");
         } catch (\Throwable $e) {
             Log::info("Recalculate ODP capacity skipped: " . $e->getMessage());
         }
-    }
-
-    private function syncOdpsViaRestApi(BillingInstance $tenant): int
-    {
-        if (empty($tenant->domain_url)) {
-            return 0;
-        }
-
-        $domainUrl = rtrim($tenant->domain_url, '/');
-        try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(10)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/central/odps");
-
-            if ($response->successful()) {
-                $data = $response->json();
-                $items = $data['data'] ?? (is_array($data) && array_is_list($data) ? $data : null);
-
-                if (!empty($items) && is_array($items)) {
-                    $count = 0;
-                    foreach ($items as $odpItem) {
-                        $rawCode = trim((string)($odpItem['code_odp'] ?? $odpItem['code'] ?? $odpItem['name'] ?? ''));
-                        if (empty($rawCode)) continue;
-
-                        $clean = strtoupper(trim(preg_replace('/^ODP-/i', '', $rawCode)));
-                        $clean = strtoupper(trim(preg_replace('/-C[0-9]+$/i', '', $clean)));
-                        $normalizedCode = 'ODP-' . $clean;
-
-                        $totalPorts = !empty($odpItem['total_ports']) 
-                            ? (int)$odpItem['total_ports'] 
-                            : (!empty($odpItem['total_port']) ? (int)$odpItem['total_port'] : 16);
-
-                        $lat = !empty($odpItem['latitude']) ? (string)$odpItem['latitude'] : null;
-                        $lng = !empty($odpItem['longitude']) ? (string)$odpItem['longitude'] : null;
-
-                        if (empty($lat) || empty($lng)) {
-                            $masterOdp = Odp::where('code_odp', $normalizedCode)
-                                ->whereNotNull('latitude')
-                                ->where('latitude', '!=', '')
-                                ->where('latitude', '!=', '0')
-                                ->first();
-                            if ($masterOdp) {
-                                $lat = $masterOdp->latitude;
-                                $lng = $masterOdp->longitude;
-                            }
-                        }
-
-                        if (empty($lat) || empty($lng)) {
-                            $sampleCust = Customer::where('billing_node_id', $tenant->id)
-                                ->where(function ($q) use ($normalizedCode, $clean, $rawCode) {
-                                    $q->where('odp_name', $normalizedCode)
-                                      ->orWhere('odp_name', $clean)
-                                      ->orWhere('odp_name', $rawCode);
-                                })
-                                ->whereNotNull('latitude')
-                                ->where('latitude', '!=', '')
-                                ->where('latitude', '!=', '0')
-                                ->first();
-                            if ($sampleCust) {
-                                $lat = $sampleCust->latitude;
-                                $lng = $sampleCust->longitude;
-                            }
-                        }
-
-                        $defaultUserId = User::where('role', 'admin')->value('id') ?? User::first()?->id ?? null;
-                        $existingOdp = Odp::where('code_odp', $normalizedCode)->first();
-                        $finalLat = (!empty($lat) && $lat !== '0') ? $lat : ($existingOdp?->latitude ?? null);
-                        $finalLng = (!empty($lng) && $lng !== '0') ? $lng : ($existingOdp?->longitude ?? null);
-
-                        Odp::updateOrCreate(
-                            [
-                                'code_odp' => $normalizedCode,
-                            ],
-                            [
-                                'name'        => $odpItem['name'] ?? ($existingOdp?->name ?? ('ODP ' . $clean)),
-                                'latitude'    => $finalLat,
-                                'longitude'   => $finalLng,
-                                'total_ports' => $totalPorts,
-                                'notes'       => $odpItem['notes'] ?? $odpItem['remark'] ?? $existingOdp?->notes ?? null,
-                                'created_by'  => $existingOdp?->created_by ?? $defaultUserId,
-                            ]
-                        );
-                        $count++;
-                    }
-
-                    if ($count > 0) {
-                        $this->info("  ✓ Berhasil menyinkronkan {$count} master ODP dari REST API /central/odps");
-                        return $count;
-                    }
-                }
-            }
-        } catch (\Throwable $e) {
-            // Silently ignore if /central/odps is not implemented yet on CI3
-        }
-
-        return 0;
     }
 
     private function autoDiscoverMissingOdps(BillingInstance $tenant): void
@@ -541,12 +428,19 @@ class SyncBillingCustomersCommand extends Command
         }
 
         $existingOdps = Odp::all()->keyBy('code_odp');
+        $deletedOdps = Odp::onlyTrashed()->get()->keyBy('code_odp');
         $createdCount = 0;
 
         foreach ($odpNames as $rawName) {
             $clean = strtoupper(trim(preg_replace('/^ODP-/i', '', $rawName)));
             $clean = strtoupper(trim(preg_replace('/-C[0-9]+$/i', '', $clean)));
             $code = 'ODP-' . $clean;
+
+            // Deleted ODPs have no customers, so one that has them again is back in use.
+            if ($deleted = $deletedOdps->pull($code)) {
+                $deleted->restore();
+                $existingOdps->put($code, $deleted);
+            }
 
             if (!$existingOdps->has($code)) {
                 $sampleCust = Customer::where('billing_node_id', $tenant->id)
@@ -560,15 +454,6 @@ class SyncBillingCustomersCommand extends Command
                     ->where('latitude', '!=', '0')
                     ->first();
 
-                $masterOdp = null;
-                if (!$sampleCust || empty($sampleCust->latitude)) {
-                    $masterOdp = Odp::where('code_odp', $code)
-                        ->whereNotNull('latitude')
-                        ->where('latitude', '!=', '')
-                        ->where('latitude', '!=', '0')
-                        ->first();
-                }
-
                 $maxPort = Customer::where('billing_node_id', $tenant->id)
                     ->where(function ($q) use ($code, $clean, $rawName) {
                         $q->where('odp_name', $code)
@@ -581,11 +466,13 @@ class SyncBillingCustomersCommand extends Command
 
                 $defaultUserId = User::where('role', 'admin')->value('id') ?? User::first()?->id ?? null;
 
+                $gps = GpsCoordinates::normalize($sampleCust?->latitude, $sampleCust?->longitude);
+
                 $newOdp = Odp::create([
                     'code_odp'        => $code,
                     'name'            => 'ODP ' . $clean,
-                    'latitude'        => $sampleCust?->latitude ?? $masterOdp?->latitude,
-                    'longitude'       => $sampleCust?->longitude ?? $masterOdp?->longitude,
+                    'latitude'        => $gps['latitude'] ?? null,
+                    'longitude'       => $gps['longitude'] ?? null,
                     'total_ports'     => $totalPorts,
                     'used_ports'      => 0,
                     'status'          => 'active',

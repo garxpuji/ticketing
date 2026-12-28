@@ -28,7 +28,16 @@ if (!function_exists('sync_customer_to_central_hub')) {
         if (empty($api_key)) {
             $api_key = defined('CENTRAL_HUB_API_KEY') 
                 ? CENTRAL_HUB_API_KEY 
-                : 'key-bill-001-secret-12345';
+                : '';
+        }
+
+        if (empty($api_key)) {
+            return [
+                'success' => false,
+                'message' => 'CENTRAL_HUB_API_KEY belum dikonfigurasi',
+                'processed_count' => 0,
+                'http_code' => 0
+            ];
         }
 
         // 2. Format Payload (Pastikan data bertipe bersih)
@@ -49,8 +58,8 @@ if (!function_exists('sync_customer_to_central_hub')) {
                 'Accept: application/json',
                 'X-API-KEY: ' . $api_key,
             ],
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
 
         $response_body = curl_exec($ch);

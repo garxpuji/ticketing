@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Jobs\PushCustomerPortJob;
+use App\Support\GpsCoordinates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -35,26 +37,46 @@ class Customer extends Model
         'billing_node_id' => 'integer',
         'port_number' => 'integer',
         'monthly_fee' => 'decimal:2',
+        'port_changed_at' => 'datetime',
     ];
 
     public static function syncFromBilling(array $rows): void
     {
-        // Keep a site visit's coordinates even when billing sends stale or empty GPS values.
+        $rows = array_map(fn (array $row) => (GpsCoordinates::normalize($row['latitude'] ?? null, $row['longitude'] ?? null)
+            ?? ['latitude' => null, 'longitude' => null]) + $row, $rows);
+
+        // Coordinates verified in Central and port changes not yet pushed to billing win over billing data.
         $connection = static::query()->getConnection();
         $incoming = match ($connection->getDriverName()) {
             'mysql', 'mariadb' => $connection->getConfig('use_upsert_alias') ? 'laravel_upsert_alias.%s' : 'VALUES(%s)',
             default => 'excluded.%s',
         };
         $updates = [
-            'no_services', 'name', 'phone', 'address', 'odp_name', 'port_number',
+            'no_services', 'name', 'phone', 'address',
             'ip_address', 'pppoe_user', 'package_name', 'monthly_fee', 'status', 'updated_at',
         ];
-        foreach (['latitude', 'longitude'] as $field) {
+        $guards = [
+            'latitude' => 'gps_verified_at', 'longitude' => 'gps_verified_at',
+            'odp_name' => 'port_changed_at', 'port_number' => 'port_changed_at',
+        ];
+        foreach ($guards as $field => $guard) {
             $value = sprintf($incoming, $field);
-            $updates[$field] = $connection->raw("CASE WHEN customers.gps_verified_at IS NULL THEN $value ELSE customers.$field END");
+            $updates[$field] = $connection->raw("CASE WHEN customers.$guard IS NULL THEN $value ELSE customers.$field END");
         }
 
         static::upsert($rows, ['billing_node_id', 'remote_customer_id'], $updates);
+    }
+
+    // Marks the change as pending until PushCustomerPortJob delivers it to billing.
+    public function movePort(?string $odpName, ?int $portNumber): void
+    {
+        $this->forceFill([
+            'odp_name'        => $odpName,
+            'port_number'     => $portNumber,
+            'port_changed_at' => now(),
+        ])->save();
+
+        PushCustomerPortJob::dispatch($this->id)->afterCommit();
     }
 
     public function billingNode(): BelongsTo

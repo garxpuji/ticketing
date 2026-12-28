@@ -18,6 +18,11 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** Mirrors the column default so new instances match their stored row. */
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
     /**
      * Group this user / technician belongs to
      */

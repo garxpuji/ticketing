@@ -13,12 +13,12 @@ class CustomerSeeder extends Seeder
      */
     public function run(): void
     {
-        $tenant1 = BillingInstance::updateOrCreate(
+        $tenant1 = BillingInstance::firstOrCreate(
             ['tenant_code' => 'BILL-001'],
             [
                 'name' => 'PT Gayuh Media Informatika',
                 'domain_url' => 'https://billingtest.gayuh.net.id.test',
-                'api_key' => 'key-bill-001-secret-12345',
+                'api_key' => BillingInstance::generateApiKey(),
                 'callback_url' => 'https://billingtest.gayuh.net.id.test/help/api_callback',
                 'is_active' => true,
             ]

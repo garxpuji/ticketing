@@ -17,7 +17,7 @@ class SyncOdpCommand extends Command
     protected $signature = 'odp:sync
                             {--tenant= : Kode tenant billing spesifik (e.g. BILL-001, BILL-NEW)}
                             {--node-id= : ID billing instance spesifik}
-                            {--fresh : Kosongkan data ODP untuk tenant terpilih sebelum sinkronisasi}';
+                            {--fresh : Hapus ODP yang hanya dipakai tenant terpilih sebelum sinkronisasi (foto dan GPS survei ikut hilang)}';
 
     /**
      * The console command description.

@@ -375,7 +375,6 @@ TELEGRAM_VERIFY_SSL=true
 
 # VERIFIKASI TLS & SHARED API KEY BILLING GAYUH (Git-Safe, disimpan di .env server produksi)
 BILLING_VERIFY_SSL=true
-BILLING_SHARED_KEY=ganti_dengan_shared_key_rahasia_anda
 ```
 
 Simpan file (`Ctrl + O` -> `Enter` -> `Ctrl + X`).
@@ -413,7 +412,7 @@ Jalankan skrip migrasi tabel dan sinkronisasi data ODP:
 php artisan migrate --force
 
 # 2. Jalankan seeder akun bawaan & tenant billing instance
-# Akun default: admin@central.local / password (WAJIB segera ganti password setelah login!)
+# Membuat admin@central.local dengan password acak yang hanya tampil sekali di terminal. Simpan segera!
 php artisan db:seed --force
 
 # 3. Pilihan Inisialisasi Data ODP:
@@ -425,12 +424,13 @@ php artisan db:seed --class=ProductionOdpSeeder --force
 # PILIHAN B (Jika ingin menarik data langsung dari database billing CI3 lokal):
 # Berikan akses database billing ke 'ticket_user', lalu update kredensial billing instance:
 # sudo mysql -e "GRANT ALL PRIVILEGES ON \`bill3-gyh\`.* TO 'ticket_user'@'localhost'; FLUSH PRIVILEGES;"
+# (daftarkan BILL-001 lebih dulu dengan: php artisan billing:add BILL-001)
 # php artisan tinker --execute="App\Models\BillingInstance::where('tenant_code', 'BILL-001')->update(['db_username' => 'ticket_user', 'db_password' => 'PasswordSuperAman84!']);"
 # php artisan odp:sync
 
 # 4. Registrasi Massal 40 Billing Instance Gayuh (Bulk Register)
 # Mendaftarkan seluruh 40 domain billing Gayuh (BILL2 & BILL3) ke database secara instan
-# (Membaca BILLING_SHARED_KEY dari .env secara aman):
+# Setiap billing mendapat API key acak sendiri. Salin dari tabel hasil perintah ini:
 php artisan billing:bulk-register
 
 # Periksa status seluruh billing instance yang berhasil didaftarkan:
@@ -759,7 +759,7 @@ Buat file baru di `application/config/central.php` pada server CI3:
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 $config['central_url']     = 'https://tiket.perusahaan.com/api/v1'; // Domain server Central Anda
-$config['central_api_key'] = 'ganti_dengan_shared_key_rahasia_anda'; // Samakan dengan BILLING_SHARED_KEY di .env Central
+$config['central_api_key'] = 'isi_api_key_tenant_ini'; // API key tenant ini dari billing:bulk-register atau billing:rotate-key
 ```
 
 ### 3. Tambahkan ke .gitignore di Repositori CI3:

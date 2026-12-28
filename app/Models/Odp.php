@@ -7,11 +7,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 class Odp extends Model
 {
-    use HasFactory;
+    // Deleted codes stay behind so a billing sync does not bring them back.
+    use HasFactory, SoftDeletes;
 
     protected $table = 'odps';
 
@@ -55,6 +58,41 @@ class Odp extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public static function normalizeCode(string $code): string
+    {
+        $clean = preg_replace('/^ODP-/i', '', trim($code));
+        $clean = preg_replace('/-C[0-9]+$/i', '', trim((string) $clean));
+
+        return 'ODP-' . strtoupper(trim((string) $clean));
+    }
+
+    public function refreshPortUsage(): void
+    {
+        $used = self::countUsedPorts($this->attachedCustomers()->get(['port_number']));
+        $status = $this->status;
+
+        if ($status === 'active' && $used >= $this->total_ports) {
+            $status = 'full';
+        } elseif ($status === 'full' && $used < $this->total_ports) {
+            $status = 'active';
+        }
+
+        $this->update(['used_ports' => $used, 'status' => $status]);
+    }
+
+    // A customer without a port number still occupies a port in the box.
+    public static function countUsedPorts(Collection $customers): int
+    {
+        return $customers->whereNotNull('port_number')->unique('port_number')->count()
+            + $customers->whereNull('port_number')->count();
+    }
+
+    // Some rows still carry the code without its "ODP-" prefix.
+    public function attachedCustomers(): Builder
+    {
+        return Customer::whereIn('odp_name', [$this->code_odp, preg_replace('/^ODP-/i', '', $this->code_odp)]);
     }
 
     public function customers(): HasMany
@@ -143,7 +181,7 @@ class Odp extends Model
 
         return [
             'total_ports'      => $total,
-            'used_ports_count' => $byPort->count() ?: $customers->count(),
+            'used_ports_count' => self::countUsedPorts($customers),
             'ports'            => $ports,
             'unassigned'       => $unassigned->map(fn($c) => [
                 'id'           => $c->id,

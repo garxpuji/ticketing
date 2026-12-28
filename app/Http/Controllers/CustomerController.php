@@ -5,12 +5,13 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
+use App\Enums\UserRole;
 use App\Models\Customer;
 use App\Models\BillingInstance;
 use App\Models\Ticket;
+use App\Support\PingResult;
 use Symfony\Component\Process\Process;
 
 class CustomerController extends Controller
@@ -178,13 +179,7 @@ class CustomerController extends Controller
                     $domainUrl = rtrim($billingInstance->domain_url, '/');
                     foreach (["{$domainUrl}/central/customers", "{$domainUrl}/api/customers"] as $apiUrl) {
                         try {
-                            $verifySsl = (bool) env('BILLING_VERIFY_SSL', false);
-                            $client = $verifySsl ? Http::timeout(3) : Http::withoutVerifying()->timeout(3);
-                            $response = $client->withHeaders([
-                                    'X-API-Key' => $billingInstance->api_key,
-                                    'Accept'    => 'application/json',
-                                ])
-                                ->get($apiUrl);
+                            $response = $billingInstance->httpClient(3)->get($apiUrl);
 
                             if ($response->successful() && isset($response->json()['data'])) {
                                 $customers = $response->json()['data'];
@@ -302,6 +297,8 @@ class CustomerController extends Controller
 
     public function syncBilling(Request $request)
     {
+        abort_if(Auth::user()->role === UserRole::Technician->value, 403, 'Akses ditolak. Teknisi tidak dapat menjalankan sinkronisasi billing.');
+
         $tenantCode = $request->input('tenant_code');
 
         if ($tenantCode === 'all') {
@@ -310,7 +307,10 @@ class CustomerController extends Controller
         }
 
         $tenantCode = $tenantCode ?: 'BILL-001';
-        $instance = BillingInstance::where('tenant_code', $tenantCode)->first();
+
+        if (!BillingInstance::where('tenant_code', $tenantCode)->where('is_active', true)->exists()) {
+            return back()->with('error', "Server billing {$tenantCode} tidak ditemukan atau tidak aktif.");
+        }
 
         \App\Jobs\SyncBillingCustomersJob::dispatch($tenantCode, false);
 
@@ -321,29 +321,24 @@ class CustomerController extends Controller
      * Run safe diagnostic ping against customer IP address
      * Protected against Command Injection (CWE-78) using strict IP validation & Process arguments
      */
-    public function ping(Request $request, Customer $customer)
+    public function ping(Customer $customer)
     {
-        $rawIp = $request->filled('ip_address') ? $request->input('ip_address') : null;
+        // The target always comes from billing, never from the request.
+        $rawIp = null;
         $liveSession = null;
 
         $billing = $customer->billingNode;
         if ($billing && !empty($billing->domain_url)) {
             try {
                 $domainUrl = rtrim($billing->domain_url, '/');
-                $verifySsl = (bool) env('BILLING_VERIFY_SSL', false);
-                $client = $verifySsl ? Http::timeout(4) : Http::withoutVerifying()->timeout(4);
-                $resp = $client->withHeaders([
-                        'X-API-Key' => $billing->api_key,
-                        'Accept'    => 'application/json',
-                    ])
-                    ->get("{$domainUrl}/central/customer_network/{$customer->no_services}");
+                $resp = $billing->httpClient(4)->get("{$domainUrl}/central/customer_network/{$customer->no_services}");
 
                 if ($resp->successful() && $resp->json('status')) {
                     $netData = $resp->json('data');
                     $liveSession = $netData;
 
                     if (!empty($netData['ip_address']) && filter_var($netData['ip_address'], FILTER_VALIDATE_IP)) {
-                        $rawIp = $rawIp ?: $netData['ip_address'];
+                        $rawIp = $netData['ip_address'];
                         $customer->update([
                             'ip_address' => $netData['ip_address'],
                             'pppoe_user' => $netData['pppoe_user'] ?? $customer->pppoe_user,
@@ -414,44 +409,7 @@ class CustomerController extends Controller
             ], 500);
         }
 
-        $packetLoss = null;
-        if (preg_match('/(\d+)%\s*(?:packet\s*)?loss/i', $output, $lossMatch)) {
-            $packetLoss = (int) $lossMatch[1];
-        } else {
-            $packetLoss = ($exitCode === 0) ? 0 : 100;
-        }
-
-        $avgLatency = null;
-        $minLatency = null;
-        $maxLatency = null;
-
-        // Windows: Minimum = 1ms, Maximum = 3ms, Average = 2ms
-        if (preg_match('/(?:Minimum|min)[ =:\/]+([\d\.]+)(?:ms)?[,\s]+(?:Maximum|max)[ =:\/]+([\d\.]+)(?:ms)?[,\s]+(?:Average|avg)[ =:\/]+([\d\.]+)(?:ms)?/i', $output, $statMatches)) {
-            $minLatency = round((float) $statMatches[1], 1);
-            $maxLatency = round((float) $statMatches[2], 1);
-            $avgLatency = round((float) $statMatches[3], 1);
-        }
-        // Linux: rtt min/avg/max/mdev = 0.038/0.052/0.071/0.014 ms
-        elseif (preg_match('/rtt\s+min\/avg\/max\/mdev\s*=\s*([\d\.]+)\/([\d\.]+)\/([\d\.]+)/i', $output, $linuxMatches)) {
-            $minLatency = round((float) $linuxMatches[1], 1);
-            $avgLatency = round((float) $linuxMatches[2], 1);
-            $maxLatency = round((float) $linuxMatches[3], 1);
-        }
-        // Fallback individual line matches: Reply from ... time=2ms or time<1ms
-        elseif (preg_match_all('/time[=<]([\d\.]+)\s*ms/i', $output, $timeMatches) && !empty($timeMatches[1])) {
-            $latencies = array_map('floatval', $timeMatches[1]);
-            $minLatency = round(min($latencies), 1);
-            $maxLatency = round(max($latencies), 1);
-            $avgLatency = round(array_sum($latencies) / count($latencies), 1);
-        }
-
-        if ($packetLoss === 0 && ($avgLatency !== null || $exitCode === 0)) {
-            $status = 'online';
-        } elseif ($packetLoss > 0 && $packetLoss < 100) {
-            $status = 'unstable';
-        } else {
-            $status = 'offline';
-        }
+        $result = PingResult::parse($output, $exitCode, $isWindows);
 
         return response()->json([
             'success' => true,
@@ -464,47 +422,16 @@ class CustomerController extends Controller
             ],
             'session'  => $liveSession,
             'result'   => [
-                'status'          => $status,
-                'is_online'       => $status !== 'offline',
-                'packet_loss_pct' => $packetLoss,
-                'latency_ms'      => $avgLatency,
-                'min_latency_ms'  => $minLatency,
-                'max_latency_ms'  => $maxLatency,
+                'status'          => $result['status'],
+                'is_online'       => $result['status'] !== 'offline',
+                'packet_loss_pct' => $result['packet_loss'],
+                'latency_ms'      => $result['avg'],
+                'min_latency_ms'  => $result['min'],
+                'max_latency_ms'  => $result['max'],
                 'duration_ms'     => $durationMs,
                 'raw_output'      => trim($output),
                 'timestamp'       => now()->toIso8601String(),
             ]
         ]);
-    }
-
-    public function updateNetworkInfo(Request $request, Customer $customer)
-    {
-        $validated = $request->validate([
-            'ip_address' => 'nullable|ip|max:45',
-            'pppoe_user' => 'nullable|string|max:128',
-        ], [
-            'ip_address.ip' => 'Format IP Address tidak valid (gunakan format IPv4 atau IPv6 yang sah).',
-        ]);
-
-        $customer->update([
-            'ip_address' => $validated['ip_address'] ?? null,
-            'pppoe_user' => $validated['pppoe_user'] ?? null,
-        ]);
-
-        if ($request->wantsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'message' => "Data jaringan pelanggan {$customer->name} ({$customer->no_services}) berhasil diperbarui.",
-                'customer' => [
-                    'id'          => $customer->id,
-                    'no_services' => $customer->no_services,
-                    'name'        => $customer->name,
-                    'ip_address'  => $customer->ip_address,
-                    'pppoe_user'  => $customer->pppoe_user,
-                ]
-            ]);
-        }
-
-        return back()->with('success', "Data IP/PPPoE pelanggan {$customer->name} ({$customer->no_services}) berhasil diperbarui.");
     }
 }

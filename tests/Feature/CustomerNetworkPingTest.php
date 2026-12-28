@@ -81,19 +81,14 @@ class CustomerNetworkPingTest extends TestCase
     }
 
     /**
-     * Test 3: Unauthenticated user cannot access ping or network update routes
+     * Test 3: Unauthenticated user cannot access ping route
      */
-    public function test_unauthenticated_user_cannot_access_ping_or_network_update(): void
+    public function test_unauthenticated_user_cannot_access_ping(): void
     {
         $pingResponse = $this->postJson("/customers/{$this->customer->id}/ping", [
             'ip_address' => '127.0.0.1',
         ]);
         $pingResponse->assertStatus(401);
-
-        $updateResponse = $this->putJson("/customers/{$this->customer->id}/network", [
-            'ip_address' => '10.0.0.1',
-        ]);
-        $updateResponse->assertStatus(401);
     }
 
     /**
@@ -101,6 +96,7 @@ class CustomerNetworkPingTest extends TestCase
      */
     public function test_ping_rejects_empty_ip_with_422(): void
     {
+        Http::fake(['*' => Http::response([], 503)]);
         $emptyCustomer = Customer::create([
             'billing_node_id' => $this->billingInstance->id,
             'remote_customer_id' => 882,
@@ -111,9 +107,7 @@ class CustomerNetworkPingTest extends TestCase
             'status' => 'active',
         ]);
 
-        $response = $this->actingAs($this->user)->postJson("/customers/{$emptyCustomer->id}/ping", [
-            'ip_address' => '',
-        ]);
+        $response = $this->actingAs($this->user)->postJson("/customers/{$emptyCustomer->id}/ping");
 
         $response->assertStatus(422)
             ->assertJson([
@@ -127,6 +121,7 @@ class CustomerNetworkPingTest extends TestCase
      */
     public function test_ping_strictly_blocks_command_injection_attempts(): void
     {
+        Http::fake(['*' => Http::response([], 503)]);
         $maliciousPayloads = [
             '127.0.0.1; whoami',
             '127.0.0.1 && dir',
@@ -139,9 +134,8 @@ class CustomerNetworkPingTest extends TestCase
         ];
 
         foreach ($maliciousPayloads as $payload) {
-            $response = $this->actingAs($this->user)->postJson("/customers/{$this->customer->id}/ping", [
-                'ip_address' => $payload,
-            ]);
+            $this->customer->update(['ip_address' => $payload]);
+            $response = $this->actingAs($this->user)->postJson("/customers/{$this->customer->id}/ping");
 
             $response->assertStatus(422)
                 ->assertJson([
@@ -156,9 +150,8 @@ class CustomerNetworkPingTest extends TestCase
      */
     public function test_ping_executes_safely_on_valid_loopback_ip(): void
     {
-        $response = $this->actingAs($this->user)->postJson("/customers/{$this->customer->id}/ping", [
-            'ip_address' => '127.0.0.1',
-        ]);
+        Http::fake(['*' => Http::response([], 503)]);
+        $response = $this->actingAs($this->user)->postJson("/customers/{$this->customer->id}/ping");
 
         $response->assertStatus(200)
             ->assertJsonStructure([
@@ -188,45 +181,36 @@ class CustomerNetworkPingTest extends TestCase
     }
 
     /**
-     * Test 7: Update network info endpoint saves IP and PPPoE username
+     * Test 7: IP is read-only, no role can change it from the app
      */
-    public function test_update_network_info_successfully_saves_ip_and_pppoe(): void
+    public function test_customer_ip_cannot_be_changed_from_the_app(): void
     {
-        $response = $this->actingAs($this->user)->putJson("/customers/{$this->customer->id}/network", [
-            'ip_address' => '192.168.100.25',
-            'pppoe_user' => 'user_baru@gayuh.id',
-        ]);
+        foreach (['admin', 'operator', 'technician'] as $role) {
+            $user = User::factory()->create(['role' => $role, 'is_active' => true]);
 
-        $response->assertStatus(200)
-            ->assertJson([
-                'success' => true,
-                'customer' => [
-                    'id' => $this->customer->id,
-                    'ip_address' => '192.168.100.25',
-                    'pppoe_user' => 'user_baru@gayuh.id',
-                ]
-            ]);
+            $this->actingAs($user)
+                ->putJson("/customers/{$this->customer->id}/network", ['ip_address' => '192.168.100.25'])
+                ->assertNotFound();
+        }
 
-        $this->assertDatabaseHas('customers', [
-            'id' => $this->customer->id,
-            'ip_address' => '192.168.100.25',
-            'pppoe_user' => 'user_baru@gayuh.id',
-        ]);
+        $this->assertSame('127.0.0.1', $this->customer->fresh()->ip_address);
     }
 
     /**
-     * Test 8: Update network info rejects invalid IP format
+     * Test 8: Live MikroTik IP replaces the stored IP, and an IP in the request is ignored
      */
-     public function test_update_network_info_validates_ip_format(): void
-     {
-         $response = $this->actingAs($this->user)->putJson("/customers/{$this->customer->id}/network", [
-             'ip_address' => '999.888.777.666_invalid',
-             'pppoe_user' => 'test_user',
-         ]);
+    public function test_ping_prefers_live_ip_and_ignores_requested_ip(): void
+    {
+        $this->customer->update(['ip_address' => '127.0.0.9']);
+        Http::fake(['*' => Http::response(['status' => true, 'data' => ['is_online' => true, 'ip_address' => '127.0.0.1']])]);
 
-         $response->assertStatus(422)
-             ->assertJsonValidationErrors(['ip_address']);
-     }
+        $this->actingAs(User::factory()->create(['role' => 'technician', 'is_active' => true]))
+            ->postJson("/customers/{$this->customer->id}/ping", ['ip_address' => '127.0.0.5'])
+            ->assertOk()
+            ->assertJsonPath('customer.ip_address', '127.0.0.1');
+
+        $this->assertSame('127.0.0.1', $this->customer->fresh()->ip_address);
+    }
 
     /**
      * Test 9: Ping automatically discovers IP and PPPoE from active MikroTik session

@@ -18,7 +18,8 @@ class SendTicketTelegramNotificationJob implements ShouldQueue
 {
     use Queueable, InteractsWithQueue, SerializesModels;
 
-    public int $tries = 3;
+    public bool $deleteWhenMissingModels = true;
+    public int $tries = 5;
     public int $timeout = 20;
 
     /**
@@ -26,23 +27,37 @@ class SendTicketTelegramNotificationJob implements ShouldQueue
      *
      * @var array<int, int>
      */
-    public array $backoff = [5, 15, 30];
+    public array $backoff = [15, 60, 300, 900];
 
+    /**
+     * Without a destination this fans out one job per chat, so a retry never repeats a message that arrived.
+     *
+     * @param array{chat_id: string, topic_id: ?string, source: string}|null $destination
+     */
     public function __construct(
         public Ticket $ticket,
         public string $event,
         public ?string $remark = null,
-        public ?User $actor = null
+        public ?User $actor = null,
+        public ?array $destination = null
     ) {}
 
     public function handle(TelegramService $telegramService): void
     {
-        $telegramService->sendTicketNotification(
-            $this->ticket,
-            $this->event,
-            $this->remark ?? '',
-            $this->actor
-        );
+        if (!$telegramService->isConfigured()) {
+            return;
+        }
+
+        if ($this->destination === null) {
+            foreach ($telegramService->resolveDestinations($this->ticket) as $destination) {
+                self::dispatch($this->ticket, $this->event, $this->remark, $this->actor, $destination);
+            }
+            return;
+        }
+
+        if (!$telegramService->sendTicketNotification($this->ticket, $this->event, $this->remark ?? '', $this->actor, [$this->destination])) {
+            throw new \RuntimeException("Notifikasi Telegram ke {$this->destination['source']} gagal terkirim.");
+        }
     }
 
     /**

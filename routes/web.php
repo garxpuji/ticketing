@@ -42,7 +42,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/customers/sync-billing', [CustomerController::class, 'syncBilling'])->name('customers.syncBilling')->middleware('throttle:10,1');
     Route::get('/billing-instances/{id}/customers', [CustomerController::class, 'getBillingCustomers'])->name('billing.customers');
     Route::post('/customers/{customer}/ping', [CustomerController::class, 'ping'])->name('customers.ping')->middleware('throttle:30,1');
-    Route::put('/customers/{customer}/network', [CustomerController::class, 'updateNetworkInfo'])->name('customers.updateNetwork');
     Route::post('/customers/{id}/coordinates', [MapController::class, 'updateCoordinates'])->name('customers.updateCoordinates');
 
     // Maps Location Pelanggan (Synchronized from Billtest)

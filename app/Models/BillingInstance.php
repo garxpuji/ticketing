@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class BillingInstance extends Model
 {
@@ -33,6 +36,36 @@ class BillingInstance extends Model
         'db_port',
         'db_database',
     ];
+
+    public static function generateApiKey(): string
+    {
+        return Str::random(48);
+    }
+
+    // Matches keys that older releases derived from public data or shipped in the seeder.
+    public function hasPredictableApiKey(): bool
+    {
+        $host = (string) parse_url((string) $this->domain_url, PHP_URL_HOST);
+        $derived = 'key-' . strtolower((string) $this->tenant_code) . '-secret-' . substr(md5($host), 0, 10);
+
+        return in_array($this->api_key, [
+            $derived,
+            'key-bill-001-secret-12345',
+            'ganti_dengan_shared_key_rahasia_anda',
+            'ganti_shared_key_rahasia',
+        ], true);
+    }
+
+    // Every outbound billing request goes through here so TLS verification stays consistent.
+    public function httpClient(int $timeout): PendingRequest
+    {
+        $client = Http::timeout($timeout)->withHeaders([
+            'X-API-KEY' => (string) $this->api_key,
+            'Accept'    => 'application/json',
+        ]);
+
+        return config('services.billing.verify_ssl', true) ? $client : $client->withoutVerifying();
+    }
 
     // Falls back to plaintext for legacy rows stored prior to encryption.
     public function getDbPasswordAttribute(?string $value): ?string

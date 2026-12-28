@@ -15,7 +15,7 @@ return new class extends Migration
     public function up(): void
     {
         // 1. Data Consolidation: Merge duplicate ODP rows into 1 canonical row per physical box (code_odp)
-        $allOdps = Odp::all();
+        $allOdps = Odp::withoutGlobalScopes()->get();
         $byCode = $allOdps->groupBy('code_odp');
 
         $deleteIds = [];

@@ -207,8 +207,11 @@ class TelegramService
         return $destinations;
     }
 
-    /** @param 'ticket_created'|'technician_assigned'|'status_updated' $eventType */
-    public function sendTicketNotification(Ticket $ticket, string $eventType, ?string $remark = null, ?User $actor = null): bool
+    /**
+     * @param 'ticket_created'|'technician_assigned'|'status_updated' $eventType
+     * @param array<int, array{chat_id: string, topic_id: ?string, source: string}>|null $destinations
+     */
+    public function sendTicketNotification(Ticket $ticket, string $eventType, ?string $remark = null, ?User $actor = null, ?array $destinations = null): bool
     {
         if (!$this->isConfigured()) {
             return false;
@@ -291,17 +294,15 @@ class TelegramService
         $lines[] = "👤 <b>Oleh:</b> {$escActor}";
         $lines[] = "🕒 <b>Waktu:</b> {$timeNow}";
 
-        if (!empty($ticket->latitude) && !empty($ticket->longitude)) {
-            $lat = trim($ticket->latitude);
-            $lng = trim($ticket->longitude);
-            $mapsUrl = "https://www.google.com/maps/dir/?api=1&destination={$lat},{$lng}";
+        if ($gps = $ticket->gps()) {
+            $mapsUrl = "https://www.google.com/maps/dir/?api=1&destination={$gps['latitude']},{$gps['longitude']}";
             $lines[] = "━━━━━━━━━━━━━━━━━━━━";
             $lines[] = "🗺️ <a href=\"{$mapsUrl}\">Buka Rute Google Maps Pelanggan</a>";
         }
 
         $message = implode("\n", $lines);
 
-        $destinations = $this->resolveDestinations($ticket);
+        $destinations ??= $this->resolveDestinations($ticket);
         if (empty($destinations)) {
             Log::info("TelegramService: Tidak ada target chat destination untuk tiket #{$ticket->ticket_number}.");
             return false;

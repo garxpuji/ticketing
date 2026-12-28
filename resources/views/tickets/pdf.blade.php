@@ -8,9 +8,9 @@
 <body>
     @php($statusLabels = ['pending' => 'Pending', 'process' => 'Dalam Proses', 'close' => 'Selesai'])
     <div class="footer">
-        <span class="page-number">Halaman </span>
         Gayuhnet &copy; {{ date('Y') }} · Laporan Tiket Gangguan
     </div>
+    @if($firstPart ?? true)
     <table class="header-table">
         <tr>
             <td style="width: 70%;">
@@ -53,10 +53,11 @@
                 @endif
             </td>
             <td style="width: 14%; text-align: right;">
-                <strong>Total:</strong> {{ $tickets->count() }} Tiket
+                <strong>Total:</strong> {{ $total ?? $tickets->count() }} Tiket
             </td>
         </tr>
     </table>
+    @endif
 
     <table class="data-table">
         <thead>

@@ -35,6 +35,10 @@ return [
         ],
     ],
 
+    'billing' => [
+        'verify_ssl' => env('BILLING_VERIFY_SSL', true),
+    ],
+
     'telegram' => [
         'bot_token'   => env('TELEGRAM_BOT_TOKEN'),
         'chat_id'     => env('TELEGRAM_GROUP_CHAT_ID'),

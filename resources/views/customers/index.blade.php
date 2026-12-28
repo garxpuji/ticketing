@@ -16,6 +16,7 @@
             </p>
         </div>
         <div class="contents sm:flex sm:flex-row items-stretch sm:items-center gap-2.5">
+            @if($canCreateTicket)
             <button type="button" hidden data-mobile-toggle aria-expanded="false" aria-controls="customerSync"
                 class="sm:hidden gn-btn-secondary text-xs px-2 min-h-11">
                 <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i>
@@ -38,6 +39,7 @@
                     <span>Sinkronkan data</span>
                 </button>
             </form>
+            @endif
             <a href="{{ route('dashboard') }}" class="hidden sm:inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 text-xs gn-btn-secondary shrink-0">
                 <i class="fa-solid fa-arrow-left text-xs" aria-hidden="true"></i>
                 <span>Dashboard</span>
@@ -774,11 +776,9 @@ async function executePing() {
         const response = await fetch(`/customers/${currentPingCustomerId}/ping`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
                 'Accept': 'application/json'
-            },
-            body: JSON.stringify({ ip_address: currentPingIpAddress || null })
+            }
         });
 
         const data = await response.json();

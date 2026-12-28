@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -15,6 +16,11 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (!app()->environment('local', 'testing')) {
+            $this->seedProductionAdmin();
+            return;
+        }
+
         // Create Users
         User::create([
             'name' => 'Admin Ticket Central',
@@ -53,12 +59,12 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // Create Sample Tenants/Billing Instances
-        \App\Models\BillingInstance::updateOrCreate(
+        \App\Models\BillingInstance::firstOrCreate(
             ['tenant_code' => 'BILL-001'],
             [
                 'name' => 'PT Gayuh Media Informatika',
                 'domain_url' => 'https://billingtest.gayuh.net.id.test',
-                'api_key' => 'key-bill-001-secret-12345',
+                'api_key' => \App\Models\BillingInstance::generateApiKey(),
                 'callback_url' => 'https://billingtest.gayuh.net.id.test/central/callback',
                 'is_active' => true,
                 'db_host' => '127.0.0.1',
@@ -70,5 +76,27 @@ class DatabaseSeeder extends Seeder
         );
 
 
+    }
+
+    // Outside local development only one admin is created, with a password shown once.
+    private function seedProductionAdmin(): void
+    {
+        if (User::where('role', 'admin')->exists()) {
+            $this->command?->info('Akun admin sudah ada. Tidak ada akun baru yang dibuat.');
+            return;
+        }
+
+        $password = Str::password(20, symbols: false);
+
+        User::create([
+            'name' => 'Admin Ticket Central',
+            'email' => 'admin@central.local',
+            'password' => $password,
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $this->command?->warn("Admin: admin@central.local | Password: {$password}");
+        $this->command?->warn('Simpan sekarang. Password ini tidak ditampilkan lagi.');
     }
 }

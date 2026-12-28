@@ -964,6 +964,7 @@ function initOdpMap() {
         const safeName = escapeHtml(odp.name || '-');
         const safeAddress = escapeHtml(odp.address || '-');
         const safeNotes = escapeHtml(odp.notes || '-');
+        const safePhotoUrl = escapeHtml(odp.photo_url || '');
         const totalPorts = odp.total_ports || 16;
         const usedPorts = odp.used_ports || 0;
         const availablePorts = Math.max(0, totalPorts - usedPorts);
@@ -988,8 +989,8 @@ function initOdpMap() {
         let photoMarkup = '';
         if (odp.photo_url) {
             photoMarkup = `
-                <button type="button" class="relative w-full h-32 rounded-xl overflow-hidden mb-2.5 bg-slate-900 group block" onclick="openLightbox('${odp.photo_url}', '${safeCode}')">
-                    <img src="${odp.photo_url}" alt="${safeCode}" class="w-full h-full object-cover">
+                <button type="button" class="relative w-full h-32 rounded-xl overflow-hidden mb-2.5 bg-slate-900 group block" data-url="${safePhotoUrl}" data-code="${safeCode}" onclick="openLightbox(this.dataset.url, this.dataset.code)">
+                    <img src="${safePhotoUrl}" alt="${safeCode}" class="w-full h-full object-cover">
                     <span class="absolute inset-0 bg-black/35 group-hover:bg-black/20 transition-colors flex items-center justify-center text-white text-xs font-bold gap-1.5">
                         <i class="fa-solid fa-expand" aria-hidden="true"></i> <span>Perbesar Foto</span>
                     </span>
@@ -999,7 +1000,7 @@ function initOdpMap() {
             photoMarkup = `
                 <div class="w-full py-2.5 px-3 rounded-xl gn-surface-alt border border-dashed flex items-center justify-between mb-2.5 text-xs gn-muted" style="border-color: var(--gn-control-border);">
                     <span class="flex items-center gap-1.5"><i class="fa-solid fa-camera" aria-hidden="true"></i> Belum ada foto fisik</span>
-                    <button type="button" onclick="openUploadPhotoModal(${odp.id}, '${safeCode}')" class="px-2.5 py-1 rounded-lg gn-btn-primary text-[10px]">
+                    <button type="button" data-id="${odp.id}" data-code="${safeCode}" onclick="openUploadPhotoModal(this.dataset.id, this.dataset.code)" class="px-2.5 py-1 rounded-lg gn-btn-primary text-[10px]">
                         Upload
                     </button>
                 </div>
@@ -1048,10 +1049,10 @@ function initOdpMap() {
                 ${odp.notes ? `<div class="text-[11px] gn-muted mb-3">${safeNotes}</div>` : ''}
 
                 <div class="grid grid-cols-2 gap-2 pt-2 border-t" style="border-color: var(--gn-line);">
-                    <button type="button" onclick="openOdpPortsModal(${odp.id}, '${safeCode}')" class="col-span-2 px-2.5 py-1.5 rounded-lg gn-btn-primary text-[11px] flex items-center justify-center gap-1.5">
+                    <button type="button" data-id="${odp.id}" data-code="${safeCode}" onclick="openOdpPortsModal(this.dataset.id, this.dataset.code)" class="col-span-2 px-2.5 py-1.5 rounded-lg gn-btn-primary text-[11px] flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-plug text-xs" aria-hidden="true"></i> Kelola Port & Pelanggan (${custCount})
                     </button>
-                    <button type="button" onclick="openUploadPhotoModal(${odp.id}, '${safeCode}')" class="px-2 py-1.5 rounded-lg gn-btn-secondary text-[11px] flex items-center justify-center gap-1">
+                    <button type="button" data-id="${odp.id}" data-code="${safeCode}" onclick="openUploadPhotoModal(this.dataset.id, this.dataset.code)" class="px-2 py-1.5 rounded-lg gn-btn-secondary text-[11px] flex items-center justify-center gap-1">
                         <i class="fa-solid fa-camera" aria-hidden="true"></i> ${odp.photo_url ? 'Ganti Foto' : 'Upload Foto'}
                     </button>
                     <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener noreferrer" class="popup-maps-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 border" style="border-color: var(--gn-control-border);">
@@ -1398,7 +1399,7 @@ function renderPortsTable(ports, canEdit) {
                 `;
                 custs.forEach(c => {
                     actionHtml += `
-                        <button type="button" onclick="detachCustomerPort(${p.port_number}, '${escapeHtml(c.name)}', ${c.id})" aria-label="Lepas ${escapeHtml(c.name)} dari port ${p.port_number}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-danger flex items-center justify-center" title="Lepas ${escapeHtml(c.name)} dari Port ${p.port_number}">
+                        <button type="button" data-port="${p.port_number}" data-cust-id="${c.id}" data-cust-name="${escapeHtml(c.name)}" onclick="detachCustomerPort(this.dataset.port, this.dataset.custName, this.dataset.custId)" aria-label="Lepas ${escapeHtml(c.name)} dari port ${p.port_number}" class="min-w-[36px] min-h-[36px] rounded-lg gn-btn-danger flex items-center justify-center" title="Lepas ${escapeHtml(c.name)} dari Port ${p.port_number}">
                             <i class="fa-solid fa-link-slash text-xs" aria-hidden="true"></i>
                         </button>
                     `;

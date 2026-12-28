@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Middleware\CheckTenantApiKey;
 use App\Http\Middleware\EnsureAdminUser;
+use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\RejectArrayQuery;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+        $middleware->authenticateSessions();
+        $middleware->appendToGroup('web', [RejectArrayQuery::class, EnsureUserIsActive::class]);
 
         $middleware->alias([
             'admin'      => EnsureAdminUser::class,

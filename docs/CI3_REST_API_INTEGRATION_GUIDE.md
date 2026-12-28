@@ -54,13 +54,13 @@ Di CodeIgniter 3, Anda hanya perlu **1 file controller** saja:
 
 Setiap request dari CI3 ke Central Ticket System wajib menyertakan header:
 ```http
-X-API-KEY: [SHARED_KEY_RAHASIA_ANDA]
+X-API-KEY: [API_KEY_BILLING_ANDA]
 X-Tenant-Code: BILL2-DSNET
 Accept: application/json
 Content-Type: application/json
 ```
-* **`X-API-KEY`**: Kunci API yang dicocokkan dengan kolom `api_key` di tabel `billing_instances` Central (atau nilai `BILLING_SHARED_KEY` di file `.env` Central).
-* **`X-Tenant-Code`** *(Opsional tapi sangat direkomendasikan jika memakai Shared Key)*: Kode unik tenant billing Anda (contoh: `BILL2-DSNET`, `BILL3-GYH`). Membantu Central mengidentifikasi cabang pengirim secara akurat.
+* **`X-API-KEY`**: Kunci API yang dicocokkan dengan kolom `api_key` di tabel `billing_instances` Central. Setiap tenant memiliki key sendiri.
+* **`X-Tenant-Code`** *(Opsional)*: Kode unik tenant billing Anda (contoh: `BILL2-DSNET`, `BILL3-GYH`). Membantu Central mengidentifikasi cabang pengirim secara akurat.
 
 ### 🔒 Praktik Terbaik Keamanan Git (Git-Safe):
 Agar API Key tidak bocor ke repositori GitHub publik:
@@ -69,14 +69,14 @@ Agar API Key tidak bocor ke repositori GitHub publik:
    <?php
    defined('BASEPATH') OR exit('No direct script access allowed');
    $config['central_url']      = 'https://tiket.perusahaan.com/api/v1';
-   $config['central_api_key']  = 'ganti_dengan_shared_key_rahasia_anda';
+   $config['central_api_key']  = 'isi_api_key_tenant_ini';
    $config['central_tenant']   = 'BILL2-DSNET';
    ```
 2. Tambahkan baris berikut ke `.gitignore` pada proyek CI3:
    ```gitignore
    application/config/central.php
    ```
-3. Controller `Central.php` akan otomatis membaca konfigurasi tersebut via `config_item('central_api_key')`.
+3. Controller `Central.php` membaca konfigurasi tersebut secara otomatis. Semua endpoint `/central/*` menolak permintaan tanpa header `X-API-KEY` yang cocok, dan menolak semua permintaan jika key belum diisi.
 
 ---
 
@@ -84,6 +84,8 @@ Agar API Key tidak bocor ke repositori GitHub publik:
 
 ### A. Kirim Tiket Gangguan Baru (`POST /api/v1/tickets`)
 Dipanggil oleh CI3 saat pelanggan atau admin membuat tiket gangguan baru di aplikasi billing.
+
+Isi `remote_ticket_id` dengan nomor yang unik per tiket. Jika nomor yang sama dikirim lagi, Central membalas `200` dengan tiket yang sudah ada, bukan membuat tiket baru.
 
 * **URL**: `http://central-ticket-system.test/api/v1/tickets`
 * **Method**: `POST`
@@ -283,6 +285,16 @@ public function api_callback()
         ->set_output(json_encode(['success' => true, 'message' => 'Callback processed']));
 }
 ```
+
+---
+
+### Endpoint ODP dan Port di `Central.php`
+Central memanggil dua endpoint ini setiap kali data ODP diubah, dengan header `X-API-KEY`:
+
+* **`POST /central/odp_sync`**: menambah atau memperbarui satu ODP di `m_odp`. Isi: `code_odp`, `old_code` (saat kode diganti), `latitude`, `longitude`, `total_ports`, `notes`.
+* **`POST /central/customer_port`**: memasang, memindahkan, atau melepas port pelanggan. Isi: `customer_id`, `no_services`, `code_odp`, `port_number`. Jika `code_odp` kosong, pelanggan dilepas dari ODP.
+
+Selama billing masih memakai `Central.php` versi lama, perubahan port tetap tersimpan di Central dan dikirim ulang pada setiap sinkronisasi pelanggan. Jika `csrf_protection` aktif di CI3, tambahkan `central/.*` ke `csrf_exclude_uris`.
 
 ---
 
