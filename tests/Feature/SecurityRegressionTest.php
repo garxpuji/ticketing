@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\BillingInstance;
 use App\Models\Odp;
+use App\Models\Ticket;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -152,6 +155,38 @@ class SecurityRegressionTest extends TestCase
         Http::fake();
         $billing->httpClient(5)->get('https://aaa.example.test/central/odps');
         Http::assertSent(fn ($request) => $request->hasHeader('X-API-KEY', 'k1'));
+    }
+
+    public function test_excel_export_never_contains_formulas(): void
+    {
+        $payload = '=HYPERLINK("http://evil.test","klik")';
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $technician = User::factory()->create(['role' => 'technician', 'is_active' => true, 'name' => $payload]);
+        $billing = $this->billing('AAA', 'k1');
+        $billing->update(['name' => $payload]);
+        Ticket::create([
+            'ticket_number' => $payload,
+            'billing_instance_id' => $billing->id,
+            'assigned_technician_id' => $technician->id,
+            'no_services' => $payload,
+            'customer_name' => $payload,
+            'customer_phone' => $payload,
+            'customer_address' => $payload,
+            'problem_description' => $payload,
+            'status' => 'process',
+        ])->timelines()->create(['status' => 'process', 'remark' => $payload]);
+
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $this->actingAs($admin)->get('/tickets/export/excel')->assertOk()->streamedContent());
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        @unlink($path);
+
+        foreach ($sheet->getCoordinates() as $coordinate) {
+            $this->assertNotSame(DataType::TYPE_FORMULA, $sheet->getCell($coordinate)->getDataType(), $coordinate);
+        }
+        foreach (['C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'] as $column) {
+            $this->assertSame($payload, $sheet->getCell($column . '5')->getValue(), $column);
+        }
     }
 
     public function test_production_seeder_does_not_create_default_credentials(): void
