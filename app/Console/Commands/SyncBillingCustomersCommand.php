@@ -80,13 +80,7 @@ class SyncBillingCustomersCommand extends Command
         $this->info("  → Menghubungi REST API server billing [{$domainUrl}]...");
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(15)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/central/customers");
+            $response = $tenant->httpClient(15)->get("{$domainUrl}/central/customers");
 
             if ($response->successful()) {
                 $data = $response->json();
@@ -102,13 +96,7 @@ class SyncBillingCustomersCommand extends Command
         }
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(15)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/api/customers");
+            $response = $tenant->httpClient(15)->get("{$domainUrl}/api/customers");
 
             if ($response->successful()) {
                 $data = $response->json();
@@ -124,13 +112,7 @@ class SyncBillingCustomersCommand extends Command
         }
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(15)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/sync_central/customers");
+            $response = $tenant->httpClient(15)->get("{$domainUrl}/sync_central/customers");
 
             if ($response->successful()) {
                 $json = $response->json();
@@ -436,13 +418,7 @@ class SyncBillingCustomersCommand extends Command
 
         $domainUrl = rtrim($tenant->domain_url, '/');
         try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()
-                ->timeout(10)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/central/odps");
+            $response = $tenant->httpClient(10)->get("{$domainUrl}/central/odps");
 
             if ($response->successful()) {
                 $data = $response->json();

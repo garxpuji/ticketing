@@ -66,7 +66,9 @@ php artisan serve
 | Operator | `operator@central.local` | `password` |
 | Teknisi | `teknisi1@central.local` | `password` |
 
-Segera ubah password seluruh akun default sebelum server dapat diakses publik.
+Akun di atas hanya dibuat saat `APP_ENV=local`. Di produksi, seeder membuat satu admin (`admin@central.local`) dengan password acak yang tampil sekali di terminal.
+
+Untuk mengganti API key billing: `php artisan billing:rotate-key TENANT_CODE`, atau `--weak` untuk semua key lama yang mudah ditebak. Pasang key baru di `application/config/central.php` pada server billing terkait.
 
 ### Menjalankan Pengujian
 
@@ -122,7 +124,6 @@ TELEGRAM_GROUP_CHAT_ID=
 TELEGRAM_VERIFY_SSL=true
 
 BILLING_VERIFY_SSL=true
-BILLING_SHARED_KEY=ganti_shared_key_rahasia
 ```
 
 ### 2. Instal Dependensi, Build Aset & Migrasi Database

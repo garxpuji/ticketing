@@ -33,6 +33,11 @@ if (!class_exists('CI_Controller')) {
         public function view($view, $vars = array(), $return = FALSE) {}
     }
 
+    class CI_Config
+    {
+        public function load($file = '', $use_sections = FALSE, $fail_gracefully = FALSE) { return TRUE; }
+    }
+
     class CI_DB_query_builder
     {
         /**
@@ -139,6 +144,8 @@ if (!class_exists('CI_Controller')) {
         public $input;
         /** @var CI_Output */
         public $output;
+        /** @var CI_Config */
+        public $config;
     }
 }
 
@@ -159,6 +166,8 @@ if (!class_exists('CI_Controller')) {
  * 4. POST /central/send_ticket  -> Mengirim tiket gangguan dari CI3 ke Central
  * 5. POST /central/callback     -> Menerima pembaruan status tiket saat diselesaikan teknisi Central
  */
+class Central extends CI_Controller
+{
     // Konfigurasi Central Ticket System
     private $central_url = 'https://tiket.gayuh.net.id/api/v1'; // Sesuaikan dengan domain server Central Anda
     private $api_key     = ''; // Diinisialisasi di __construct secara aman (Git-Safe)
@@ -167,12 +176,33 @@ if (!class_exists('CI_Controller')) {
     {
         parent::__construct();
         $this->load->database();
+        $this->config->load('central', FALSE, TRUE); // application/config/central.php
 
         // Git-Safe: Ambil API key dari Environment Variable server / .env / application/config/central.php
         $this->api_key = getenv('CENTRAL_API_KEY')
             ?: (isset($_ENV['CENTRAL_API_KEY']) ? $_ENV['CENTRAL_API_KEY'] : null)
             ?: (function_exists('config_item') ? config_item('central_api_key') : null)
-            ?: 'YOUR_CENTRAL_API_KEY';
+            ?: '';
+    }
+
+    /**
+     * Semua endpoint di controller ini hanya boleh dipanggil server yang memegang API key.
+     * Jika API key belum dikonfigurasi, seluruh permintaan ditolak.
+     */
+    private function authorize_central()
+    {
+        $given = isset($_SERVER['HTTP_X_API_KEY']) ? (string) $_SERVER['HTTP_X_API_KEY'] : '';
+
+        if ($this->api_key !== '' && hash_equals((string) $this->api_key, $given)) {
+            return true;
+        }
+
+        $this->output
+            ->set_status_header(401)
+            ->set_content_type('application/json')
+            ->set_output(json_encode(['status' => false, 'message' => 'API key tidak valid']));
+
+        return false;
     }
 
     /**
@@ -188,6 +218,10 @@ if (!class_exists('CI_Controller')) {
      */
     public function customers()
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         $no_services_filter = $this->input->get('no_services', TRUE);
         $skip_mikrotik      = (int) $this->input->get('skip_mikrotik', TRUE);
         $skip_cache         = (int) $this->input->get('nocache', TRUE);
@@ -325,6 +359,10 @@ if (!class_exists('CI_Controller')) {
      */
     public function odps()
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         $odps = $this->db->select([
             'id_odp as remote_odp_id',
             'code_odp as code',
@@ -352,6 +390,10 @@ if (!class_exists('CI_Controller')) {
      */
     public function customer_network($no_services = null)
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         if (empty($no_services)) {
             $no_services = $this->input->get('no_services', TRUE);
         }
@@ -702,8 +744,8 @@ if (!class_exists('CI_Controller')) {
                 'Accept: application/json',
                 'X-API-KEY: ' . $this->api_key
             ],
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
 
         $response = curl_exec($ch);
@@ -714,11 +756,16 @@ if (!class_exists('CI_Controller')) {
     }
 
     /**
-     * Endpoint alternatif via HTTP POST jika ingin memicu kirim tiket via browser / AJAX
+     * Endpoint alternatif via HTTP POST antar-server (wajib header X-API-KEY).
+     * Untuk form di browser, panggil kirim_tiket() dari controller CI3 yang sudah memeriksa login.
      * URL: http://domain-billing-anda/central/send_ticket
      */
     public function send_ticket()
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         $raw = $this->input->raw_input_stream ?: file_get_contents('php://input');
         $payload = json_decode($raw, true) ?: $this->input->post();
 
@@ -746,6 +793,10 @@ if (!class_exists('CI_Controller')) {
      */
     public function callback()
     {
+        if (!$this->authorize_central()) {
+            return;
+        }
+
         $raw = $this->input->raw_input_stream ?: file_get_contents('php://input');
         $data = json_decode($raw, true);
 

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 use App\Models\Customer;
@@ -178,13 +177,7 @@ class CustomerController extends Controller
                     $domainUrl = rtrim($billingInstance->domain_url, '/');
                     foreach (["{$domainUrl}/central/customers", "{$domainUrl}/api/customers"] as $apiUrl) {
                         try {
-                            $verifySsl = (bool) env('BILLING_VERIFY_SSL', false);
-                            $client = $verifySsl ? Http::timeout(3) : Http::withoutVerifying()->timeout(3);
-                            $response = $client->withHeaders([
-                                    'X-API-Key' => $billingInstance->api_key,
-                                    'Accept'    => 'application/json',
-                                ])
-                                ->get($apiUrl);
+                            $response = $billingInstance->httpClient(3)->get($apiUrl);
 
                             if ($response->successful() && isset($response->json()['data'])) {
                                 $customers = $response->json()['data'];
@@ -330,13 +323,7 @@ class CustomerController extends Controller
         if ($billing && !empty($billing->domain_url)) {
             try {
                 $domainUrl = rtrim($billing->domain_url, '/');
-                $verifySsl = (bool) env('BILLING_VERIFY_SSL', false);
-                $client = $verifySsl ? Http::timeout(4) : Http::withoutVerifying()->timeout(4);
-                $resp = $client->withHeaders([
-                        'X-API-Key' => $billing->api_key,
-                        'Accept'    => 'application/json',
-                    ])
-                    ->get("{$domainUrl}/central/customer_network/{$customer->no_services}");
+                $resp = $billing->httpClient(4)->get("{$domainUrl}/central/customer_network/{$customer->no_services}");
 
                 if ($resp->successful() && $resp->json('status')) {
                     $netData = $resp->json('data');

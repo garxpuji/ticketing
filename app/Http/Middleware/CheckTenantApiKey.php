@@ -8,7 +8,6 @@ use App\Models\BillingInstance;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckTenantApiKey
@@ -36,39 +35,19 @@ class CheckTenantApiKey
             ], Response::HTTP_UNAUTHORIZED);
         }
 
-        // Cache lookup tenant ID by key hash and optional tenant_code to support shared API keys
+        $apiKey = (string) $apiKey;
+        $keyHash = hash('sha256', $apiKey);
         $tenantCode = $request->header('X-Tenant-Code') ?? $request->input('tenant_code');
-        $keyHash = hash('sha256', (string) $apiKey);
-        $cacheKey = "tenant_api_key_id:{$keyHash}" . ($tenantCode ? ":{$tenantCode}" : '');
 
-        $tenantId = Cache::remember($cacheKey, 3600, function () use ($apiKey, $tenantCode) {
-            $query = BillingInstance::query()
-                ->where('is_active', true)
-                ->where(function ($q) use ($apiKey) {
-                    $q->where('api_key', hash('sha256', (string) $apiKey))
-                      ->orWhere('api_key', (string) $apiKey);
-                });
+        // Not cached: a revoked key or deactivated tenant must be rejected immediately.
+        $tenant = BillingInstance::query()
+            ->where('is_active', true)
+            ->whereIn('api_key', [$apiKey, $keyHash])
+            ->when(is_string($tenantCode) && $tenantCode !== '', fn ($q) => $q->where('tenant_code', strtoupper($tenantCode)))
+            ->first();
 
-            if (!empty($tenantCode)) {
-                $query->where('tenant_code', strtoupper((string) $tenantCode));
-            }
-
-            return $query->value('id');
-        });
-
-        if (!$tenantId) {
-            return new JsonResponse([
-                'success' => false,
-                'message' => 'Invalid or inactive API Key.',
-            ], Response::HTTP_UNAUTHORIZED);
-        }
-
-        $tenant = Cache::remember("billing_instance_model:{$tenantId}", 3600, function () use ($tenantId) {
-            return BillingInstance::find($tenantId);
-        });
-
-        if (!$tenant || !$tenant->is_active) {
-            Cache::forget("tenant_api_key_id:{$keyHash}");
+        // Database collations may ignore case, so confirm the exact key here.
+        if (!$tenant || (!hash_equals($tenant->api_key, $apiKey) && !hash_equals($tenant->api_key, $keyHash))) {
             return new JsonResponse([
                 'success' => false,
                 'message' => 'Invalid or inactive API Key.',

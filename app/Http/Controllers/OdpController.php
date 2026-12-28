@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Odp;
 use App\Services\OdpSyncService;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -262,14 +263,7 @@ class OdpController extends Controller
 
         $photoPath = null;
         if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
-            $file = $request->file('photo');
-            $extension = strtolower($file->guessExtension() ?: $file->extension() ?: 'jpg');
-            if (!in_array($extension, ['jpg', 'jpeg', 'png', 'webp'])) {
-                $extension = 'jpg';
-            }
-            $cleanCode = Str::slug($normalizedCode, '_');
-            $fileName = $cleanCode . '_' . time() . '_' . Str::random(12) . '.' . $extension;
-            $photoPath = $file->storeAs('odps', $fileName, 'public');
+            $photoPath = $this->storePhoto($request->file('photo'), $normalizedCode);
         }
 
         $odp = Odp::create([
@@ -382,10 +376,7 @@ class OdpController extends Controller
                 Storage::disk('public')->delete($odp->photo_path);
             }
 
-            $file = $request->file('photo');
-            $cleanCode = Str::slug($validated['code_odp'], '_');
-            $fileName = $cleanCode . '_' . time() . '_' . Str::random(6) . '.' . $file->getClientOriginalExtension();
-            $photoPath = $file->storeAs('odps', $fileName, 'public');
+            $photoPath = $this->storePhoto($request->file('photo'), $validated['code_odp']);
         }
 
         $updateData = [
@@ -430,14 +421,7 @@ class OdpController extends Controller
                 Storage::disk('public')->delete($odp->photo_path);
             }
 
-            $file = $request->file('photo');
-            $extension = strtolower($file->guessExtension() ?: $file->extension() ?: 'jpg');
-            if (!in_array($extension, ['jpg', 'jpeg', 'png', 'webp'])) {
-                $extension = 'jpg';
-            }
-            $cleanCode = Str::slug($odp->code_odp, '_');
-            $fileName = $cleanCode . '_' . time() . '_' . Str::random(12) . '.' . $extension;
-            $photoPath = $file->storeAs('odps', $fileName, 'public');
+            $photoPath = $this->storePhoto($request->file('photo'), $odp->code_odp);
 
             $odp->update(['photo_path' => $photoPath]);
 
@@ -686,6 +670,19 @@ class OdpController extends Controller
         ], 404);
     }
 
+
+    // The extension comes from the file contents, never from the client-supplied name.
+    private function storePhoto(UploadedFile $file, string $codeOdp): string
+    {
+        $extension = strtolower((string) $file->guessExtension());
+        if (!in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $extension = 'jpg';
+        }
+
+        $fileName = Str::slug($codeOdp, '_') . '_' . time() . '_' . Str::random(12) . '.' . $extension;
+
+        return $file->storeAs('odps', $fileName, 'public');
+    }
 
     protected function syncCustomerToBillingNode(Odp $odp, Customer $customer, ?int $portNumber): void
     {

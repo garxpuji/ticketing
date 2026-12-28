@@ -4,8 +4,6 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use App\Models\BillingInstance;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\DB;
 
 class AddBillingInstanceCommand extends Command
@@ -48,7 +46,7 @@ class AddBillingInstanceCommand extends Command
         $domainUrl = rtrim(trim($domainUrl), '/');
 
         // 4. API Key
-        $apiKey = $this->option('api-key') ?: 'key-' . Str::slug($tenantCode) . '-secret-' . Str::random(12);
+        $apiKey = $this->option('api-key') ?: BillingInstance::generateApiKey();
 
         // 5. Direct Database (Opsional)
         $withDb = $this->confirm('Apakah ingin konfigurasi Direct Database MySQL lokal/remote untuk billing ini?', false);
@@ -100,13 +98,7 @@ class AddBillingInstanceCommand extends Command
         // Test API Connection
         $this->info("Mencoba tes koneksi REST API ke [{$domainUrl}/central/customers]...");
         try {
-            $res = Http::withoutVerifying()
-                ->timeout(5)
-                ->withHeaders([
-                    'X-API-Key' => $instance->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/central/customers");
+            $res = $instance->httpClient(5)->get("{$domainUrl}/central/customers");
 
             if ($res->successful()) {
                 $count = count($res->json()['data'] ?? $res->json() ?? []);

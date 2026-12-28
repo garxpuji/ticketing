@@ -132,6 +132,11 @@ class UserController extends Controller implements HasMiddleware
 
         $user->update($updateData);
 
+        // Keep this session alive when admins change their own password; other sessions end.
+        if ($user->id === Auth::id()) {
+            Auth::setUser($user);
+        }
+
         return back()->with('success', 'Data user berhasil diperbarui.');
     }
 

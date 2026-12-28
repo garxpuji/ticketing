@@ -69,12 +69,7 @@ class BroadcastOdpToBillingInstancesJob implements ShouldQueue
             // 2. HTTP push notification if domain_url configured
             if (!empty($tenant->domain_url)) {
                 try {
-                    \Illuminate\Support\Facades\Http::withoutVerifying()
-                        ->timeout(3)
-                        ->withHeaders([
-                            'X-API-Key' => $tenant->api_key,
-                            'Accept'    => 'application/json',
-                        ])
+                    $tenant->httpClient(3)
                         ->post(rtrim($tenant->domain_url, '/') . '/central/odp_sync', [
                             'code_odp'    => $this->odp->code_odp,
                             'clean_code'  => $cleanCode,

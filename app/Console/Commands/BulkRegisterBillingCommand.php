@@ -17,7 +17,6 @@ class BulkRegisterBillingCommand extends Command
      */
     protected $signature = 'billing:bulk-register
                             {--protocol=https : Protocol yang digunakan (https atau http)}
-                            {--shared-key= : Gunakan satu API key seragam untuk semua billing}
                             {--dry-run : Tampilkan daftar tanpa menyimpannya ke database}';
 
     /**
@@ -88,13 +87,11 @@ class BulkRegisterBillingCommand extends Command
             $protocol = 'https';
         }
 
-        // Ambil dari opsi command atau dari .env (BILLING_SHARED_KEY) agar aman dari Git/GitHub
-        $sharedKey = $this->option('shared-key') ?: env('BILLING_SHARED_KEY');
         $isDryRun = (bool) $this->option('dry-run');
 
         $this->info("Total domain yang akan didaftarkan: " . count($this->domains));
         $this->info("Protocol default: {$protocol}://");
-        $this->info("Shared API Key: " . ($sharedKey ?: '(Generated per tenant / set di .env BILLING_SHARED_KEY)'));
+        $this->info('API Key: acak dan unik per tenant; key yang sudah ada dipertahankan.');
         if ($isDryRun) {
             $this->warn("MODE DRY-RUN: Data tidak akan disimpan ke database.");
         }
@@ -118,23 +115,19 @@ class BulkRegisterBillingCommand extends Command
             $domainUrl = "{$protocol}://{$domain}";
             $callbackUrl = "{$domainUrl}/central/callback";
 
-            // Tentukan API key
-            $apiKey = !empty($sharedKey)
-                ? (string) $sharedKey
-                : 'key-' . strtolower($tenantCode) . '-secret-' . substr(md5($domain), 0, 10);
+            $existing = BillingInstance::where('tenant_code', $tenantCode)
+                ->orWhere('domain_url', $domainUrl)
+                ->first();
+            $apiKey = $existing?->api_key ?: BillingInstance::generateApiKey();
 
             $tableRows[] = [
                 $tenantCode,
                 $readableName,
                 $domainUrl,
-                $apiKey,
+                $isDryRun && !$existing ? '(dibuat saat disimpan)' : $apiKey,
             ];
 
             if (!$isDryRun) {
-                $existing = BillingInstance::where('tenant_code', $tenantCode)
-                    ->orWhere('domain_url', $domainUrl)
-                    ->first();
-
                 if ($existing) {
                     $existing->update([
                         'tenant_code'  => $tenantCode,
@@ -142,8 +135,7 @@ class BulkRegisterBillingCommand extends Command
                         'domain_url'   => $domainUrl,
                         'callback_url' => $callbackUrl,
                         'is_active'    => true,
-                        // Hanya update api_key jika parameter shared-key diisi
-                        'api_key'      => !empty($sharedKey) ? $sharedKey : ($existing->api_key ?: $apiKey),
+                        'api_key'      => $apiKey,
                     ]);
                     $updatedCount++;
                 } else {
@@ -171,6 +163,9 @@ class BulkRegisterBillingCommand extends Command
             $this->info("  - Baru ditambahkan: {$createdCount}");
             $this->info("  - Diperbarui: {$updatedCount}");
             $this->info("  - Total billing aktif: " . BillingInstance::where('is_active', true)->count());
+            if (BillingInstance::all()->contains->hasPredictableApiKey()) {
+                $this->warn('Ada API key lama yang mudah ditebak. Ganti dengan: php artisan billing:rotate-key --weak');
+            }
             $this->newLine();
             $this->comment("Langkah selanjutnya untuk sinkronisasi seluruh pelanggan:");
             $this->line("  php artisan sync:billing-customers --all");

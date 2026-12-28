@@ -10,7 +10,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class DispatchBillingWebhookJob implements ShouldQueue
@@ -42,17 +41,10 @@ class DispatchBillingWebhookJob implements ShouldQueue
             $payloadJson = json_encode($this->payload, JSON_THROW_ON_ERROR);
             $signature = hash_hmac('sha256', "{$timestamp}.{$payloadJson}", $this->billingInstance->api_key ?? '');
 
-            $verifySsl = (bool) env('BILLING_VERIFY_SSL', false);
-            $client = $verifySsl
-                ? Http::timeout(8)
-                : Http::withoutVerifying()->timeout(8);
-
-            $response = $client->withHeaders([
+            $response = $this->billingInstance->httpClient(8)->withHeaders([
                 'X-Central-Signature' => $signature,
                 'X-Central-Timestamp' => (string) $timestamp,
-                'X-API-KEY'           => $this->billingInstance->api_key,
                 'Content-Type'        => 'application/json',
-                'Accept'              => 'application/json',
             ])->post($url, $this->payload);
 
             if ($response->successful()) {

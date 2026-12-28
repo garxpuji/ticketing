@@ -12,7 +12,7 @@ if (!function_exists('send_ticket_to_central_hub')) {
      *
      * @param array $ticket_data Data tiket dari CI3
      * @param string|null $central_api_url URL API Central (default: http://127.0.0.1:8000/api/v1/tickets)
-     * @param string|null $api_key API Key untuk bill-gyh.gayuh.net.id (default: key-bill-001-secret-12345)
+     * @param string|null $api_key API Key untuk bill-gyh.gayuh.net.id (default: konstanta CENTRAL_HUB_API_KEY)
      * @return array Status respon
      */
     function send_ticket_to_central_hub(array $ticket_data, $central_api_url = null, $api_key = null)
@@ -22,7 +22,11 @@ if (!function_exists('send_ticket_to_central_hub')) {
         }
 
         if (empty($api_key)) {
-            $api_key = 'key-bill-001-secret-12345'; // API key untuk BILL-001 (bill-gyh.gayuh.net.id)
+            $api_key = defined('CENTRAL_HUB_API_KEY') ? CENTRAL_HUB_API_KEY : '';
+        }
+
+        if (empty($api_key)) {
+            return ['success' => false, 'message' => 'CENTRAL_HUB_API_KEY belum dikonfigurasi'];
         }
 
         $payload = [
@@ -52,7 +56,8 @@ if (!function_exists('send_ticket_to_central_hub')) {
                 'Accept: application/json',
                 'X-API-KEY: ' . $api_key,
             ],
-            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
 
         $response_body = curl_exec($ch);

@@ -8,7 +8,6 @@ use App\Models\Odp;
 use App\Models\User;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class OdpSyncService
@@ -249,13 +248,7 @@ class OdpSyncService
 
         $domainUrl = rtrim($tenant->domain_url, '/');
         try {
-            $response = Http::withoutVerifying()
-                ->timeout(12)
-                ->withHeaders([
-                    'X-API-Key' => $tenant->api_key,
-                    'Accept'    => 'application/json',
-                ])
-                ->get("{$domainUrl}/central/odps");
+            $response = $tenant->httpClient(12)->get("{$domainUrl}/central/odps");
 
             if ($response->successful()) {
                 $data = $response->json();
