@@ -23,6 +23,7 @@ use Database\Seeders\ProductionOdpSeeder;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Database\SQLiteConnection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -1204,5 +1205,36 @@ class DataConsistencyRegressionTest extends TestCase
         // A billing can have several routers that are down at the same time.
         $this->assertGreaterThanOrEqual(10 * $waits['customers'], $timeouts['customers']);
         $this->assertGreaterThanOrEqual(2 * $waits['customer_network'], $timeouts['customer_network']);
+    }
+
+    /** Http::fake() skips Guzzle, which is where an unsupported option is refused, so this uses a real server. */
+    public function test_telegram_messages_really_leave_the_application(): void
+    {
+        $port = random_int(20000, 60000);
+        $router = tempnam(sys_get_temp_dir(), 'tg') . '.php';
+        file_put_contents($router, '<?php file_put_contents(__FILE__ . ".log", $_SERVER["REQUEST_URI"] . " " . file_get_contents("php://input") . "\n", FILE_APPEND); echo json_encode(["ok" => true]);');
+        $server = new Process([PHP_BINARY, '-S', "127.0.0.1:$port", $router]);
+        $server->start();
+        $this->app->forgetInstance(HttpFactory::class);
+        Http::clearResolvedInstances();
+
+        try {
+            $server->waitUntil(fn (string $type, string $output) => str_contains($output, 'started'));
+            foreach ([true, false] as $forceIpv4) {
+                config(['services.telegram' => ['bot_token' => 'token', 'chat_id' => '-1', 'base_url' => "http://127.0.0.1:$port", 'force_ipv4' => $forceIpv4, 'verify_ssl' => true]]);
+                $ticket = $this->ticket('TKT-' . (int) $forceIpv4);
+                (new SendTicketTelegramNotificationJob($ticket, 'technician_assigned', 'Ditugaskan', null, ['chat_id' => '-1', 'topic_id' => null, 'source' => 'uji']))->handle(new TelegramService);
+                $this->assertTrue((new TelegramService)->sendTestMessage('-1')['success']);
+            }
+            $received = file("$router.log");
+        } finally {
+            $server->stop(0);
+            @unlink($router);
+            @unlink("$router.log");
+        }
+
+        $this->assertCount(4, $received);
+        $this->assertStringStartsWith('/bottoken/sendMessage {', $received[0]);
+        $this->assertStringContainsString('PENUGASAN TEKNISI', $received[0]);
     }
 }

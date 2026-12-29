@@ -27,10 +27,8 @@ class TestTelegramBotCommand extends Command
             'timeout' => $timeout,
         ];
 
-        if ($forceIpv4 && defined('CURLOPT_IPRESOLVE') && defined('CURL_IPRESOLVE_V4')) {
-            $options['curl'] = [
-                CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-            ];
+        if ($forceIpv4) {
+            $options['force_ip_resolve'] = 'v4';
         }
 
         if (!empty($proxy)) {
