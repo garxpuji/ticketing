@@ -335,7 +335,8 @@ class CustomerController extends Controller
         if ($billing && !empty($billing->domain_url)) {
             try {
                 $domainUrl = rtrim($billing->domain_url, '/');
-                $resp = $billing->httpClient(4)->get("{$domainUrl}/central/customer_network/{$customer->no_services}");
+                // Long enough for billing to give up on an unreachable router (3 seconds) and say so.
+                $resp = $billing->httpClient(8)->get("{$domainUrl}/central/customer_network/{$customer->no_services}");
 
                 if ($resp->successful() && $resp->json('status')) {
                     $netData = $resp->json('data');

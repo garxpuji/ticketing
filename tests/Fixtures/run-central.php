@@ -153,8 +153,17 @@ define('APPPATH', '/');
 
 class Mikweb
 {
-    public $timeout;
-    public function connect() { return getenv('ROUTER') === 'up'; }
+    // The defaults of the real library.
+    public $timeout = 3;
+    public $attempts = 5;
+    public $delay = 3;
+
+    public function connect()
+    {
+        $GLOBALS['longest_wait'] = $this->attempts * ($this->timeout + $this->delay);
+        return getenv('ROUTER') === 'up';
+    }
+
     public function comm($command, $query = [])
     {
         $rows = json_decode(getenv('SESSIONS') ?: '{}', true)[$command] ?? [];
@@ -171,4 +180,5 @@ class Mikweb
 require dirname(__DIR__, 2) . '/docs/Central.php';
 $central = new Central;
 $central->$method(...array_slice($argv, 4));
-echo json_encode(['code' => $central->output->code, 'body' => json_decode($central->output->body, true)]);
+echo json_encode(['code' => $central->output->code, 'body' => json_decode($central->output->body, true)]
+    + (isset($longest_wait) ? ['longest_wait' => $longest_wait] : []));

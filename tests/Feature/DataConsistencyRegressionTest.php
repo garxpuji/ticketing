@@ -1181,4 +1181,28 @@ class DataConsistencyRegressionTest extends TestCase
         $this->postJson('/tickets/' . Ticket::sole()->id . '/status', ['status' => 'process', 'remark' => str_repeat('a', 15001)])->assertJsonValidationErrors('remark');
         $this->postJson('/users', ['name' => 'A', 'email' => str_repeat('a', 250) . '@example.test', 'role' => 'admin', 'password' => 'rahasia-sekali'])->assertJsonValidationErrors('email');
     }
+
+    public function test_central_waits_longer_than_billing_waits_for_a_router(): void
+    {
+        $customers = [[1, '101', 'Budi', 'budi']];
+        $waits = [
+            'customers' => $this->central('customers', $customers)['longest_wait'],
+            'customer_network' => $this->central('customer_network', $customers, [], '{}', '101')['longest_wait'],
+        ];
+        $this->assertSame(['customers' => 3, 'customer_network' => 3], $waits);
+
+        $timeouts = [];
+        Http::fake(function ($request, array $options) use (&$timeouts) {
+            $timeouts[basename(dirname($request->url())) === 'central' ? basename($request->url()) : 'customer_network'] = $options['timeout'];
+            return Http::response(['status' => true, 'data' => []]);
+        });
+        $this->sync();
+        $customer = $this->customer(1, ['ip_address' => '127.0.0.1']);
+        $this->loginAs('technician');
+        $this->postJson("/customers/{$customer->id}/ping")->assertOk();
+
+        // A billing can have several routers that are down at the same time.
+        $this->assertGreaterThanOrEqual(10 * $waits['customers'], $timeouts['customers']);
+        $this->assertGreaterThanOrEqual(2 * $waits['customer_network'], $timeouts['customer_network']);
+    }
 }

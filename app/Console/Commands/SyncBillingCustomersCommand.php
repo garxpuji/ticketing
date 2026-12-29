@@ -161,7 +161,8 @@ class SyncBillingCustomersCommand extends Command
     private function fetchCustomers(BillingInstance $tenant, string $domainUrl, string $path): ?array
     {
         try {
-            $response = $tenant->httpClient(15)->get($domainUrl . $path);
+            // Billing asks every MikroTik router first, and each unreachable one adds 3 seconds.
+            $response = $tenant->httpClient($path === '/central/customers' ? 60 : 15)->get($domainUrl . $path);
         } catch (\Exception $e) {
             $this->line("  ℹ Info: {$path} tidak merespon: " . $e->getMessage());
             $this->failure = 'Server billing tidak bisa dihubungi.';

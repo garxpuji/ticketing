@@ -458,8 +458,7 @@ class Central extends CI_Controller
             }
 
             if (class_exists('Mikweb')) {
-                $api = new Mikweb();
-                $api->timeout = 3;
+                $api = $this->router_api();
 
                 $connected = @$api->connect(
                     $router['ip_address'],
@@ -547,6 +546,20 @@ class Central extends CI_Controller
                 'status' => true,
                 'data'   => $networkInfo
             ]));
+    }
+
+    /**
+     * Bawaan Mikweb mencoba 5 kali dengan jeda 3 detik, sehingga satu router mati menahan jawaban lebih dari
+     * 15 detik dan Central keburu berhenti menunggu. Di sini tiap router hanya dicoba sekali, paling lama 3 detik.
+     */
+    private function router_api()
+    {
+        $api = new Mikweb();
+        $api->timeout  = 3;
+        $api->attempts = 1;
+        $api->delay    = 0;
+
+        return $api;
     }
 
     /** Bentuk nama sesi untuk dibandingkan: antrean dinamis "<pppoe-budi.1>" menjadi "budi1". */
@@ -664,8 +677,7 @@ class Central extends CI_Controller
             }
 
             try {
-                $api = new Mikweb();
-                $api->timeout = 3; // Timeout 3 detik agar tidak membebani proses sinkronisasi
+                $api = $this->router_api();
 
                 $connected = @$api->connect(
                     $router['ip_address'],
